@@ -1040,7 +1040,7 @@ svg {
   font-size: 12px;
   line-height: 1.8;
 }
-.empty .icon {
+.empty > .icon {
   width: 31px;
   height: 31px;
   margin: 0 auto 12px;
@@ -3623,4 +3623,3 @@ dialog:has(.routine-builder) > .modal-header {
 .muscle-popover button { margin-top: 6px; }
 .muscle-scale { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: var(--muted); font-size: 11px; }
 .muscle-scale-bar { height: 8px; flex: 1; border-radius: 999px; background: linear-gradient(to right, #91bde7, #d13340); }
-.muscle-scale-note { margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.4; }

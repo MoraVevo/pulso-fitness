@@ -567,7 +567,7 @@ function trainingPage() {
     tab === "volume"
       ? patternOverview() + muscleOverview()
       : tab === "session"
-        ? `<div class="grid-2 workout-grid"><article class="card">${session ? sessionEditor(session) : empty("Tu próxima sesión empieza aquí.", "", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleModelCard()}</div></div>`
+        ? `<div class="grid-2 workout-grid"><article class="card">${selectedDate !== today() ? button("Volver a hoy", "session-today", "calendar", "small") : ""}${session ? sessionEditor(session) : empty("Tu próxima sesión empieza aquí.", "", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleModelCard()}</div></div>`
         : tab === "routines"
           ? routinesPage()
           : historyPage()
@@ -1295,7 +1295,7 @@ function recentExerciseUnit(id, date) {
   return "kg";
 }
 function muscleModelCard() {
-  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · pellizca para acercar</p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><div class="muscle-scale" aria-label="Escala semanal: azul 0 series, rojo 12 o más"><span>0 series</span><span class="muscle-scale-bar" aria-hidden="true"></span><span>12 o más</span></div><p class="muscle-scale-note">Series directas e indirectas · semana de lunes a domingo. El color representa participación, no estímulo equivalente. Gris: sin detalle disponible.</p><p class="source-note">BodyParts3D · Z-Anatomy · Écorché · adaptado por Pulso · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p></article>`;
+  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · pellizca para acercar · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a></p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><div class="muscle-scale" aria-label="Escala semanal: azul 0 series, rojo 12 o más"><span>0 series</span><span class="muscle-scale-bar" aria-hidden="true"></span><span>12 o más</span></div></article>`;
 }
 function muscleVolumeCard() {
   const stats = currentTrainingStats();
@@ -2534,6 +2534,10 @@ document.addEventListener("click", (e) => {
   }
   const tt = e.target.closest("[data-training-tab]");
   if (tt) {
+    if (tt.dataset.trainingTab === "session" && tab === "session" && selectedDate !== today()) {
+      selectedDate = today();
+      currentSessionId = null;
+    }
     tab = tt.dataset.trainingTab;
     render();
     return;
@@ -2866,6 +2870,12 @@ document.addEventListener("click", (e) => {
       );
       break;
     }
+    case "session-today":
+      selectedDate = today();
+      currentSessionId = null;
+      tab = "session";
+      render();
+      break;
     case "open-session":
       currentSessionId = d.id;
       selectedDate = state.sessions.find((s) => s.id === d.id).date;

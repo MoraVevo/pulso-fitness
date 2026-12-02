@@ -97,11 +97,6 @@ export async function showMuscleModel(container, breakdown) {
         note.textContent = `Hay ${info.unspecified} series de ${info.group} sin detalle anatómico; no se incluyen en este conteo.`;
         card.append(note);
       }
-      if (info.region) {
-        const note = document.createElement("small");
-        note.textContent = "Conteo bilateral: Pulso reúne ambos lados.";
-        card.append(note);
-      }
       if (info.shared) {
         const note = document.createElement("small");
         note.textContent = info.shared;
