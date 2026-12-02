@@ -656,6 +656,7 @@ export function validState(s) {
           num(e.grams, 0.1, 10000) &&
           food(e.food),
       ) &&
+      (s.weightUnit === undefined || ["kg", "lb"].includes(s.weightUnit)) &&
       array(s.weights, (w) => w && date(w.date) && num(w.kg, 1, 500) &&
         (w.bodyFat === undefined || (w.bodyFat && ["male", "female"].includes(w.bodyFat.sex) &&
           num(w.bodyFat.height, 120, 230) && num(w.bodyFat.neck, 1, 300) &&

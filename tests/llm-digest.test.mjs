@@ -114,3 +114,15 @@ test("llmDigest sin registros produce un resumen vacío pero válido", () => {
   assert.equal(d.resumen.kcal_media_dias_registrados, null);
   assert.deepEqual(d.peso, []);
 });
+
+
+test("la exportación distingue RIR cero de RIR sin registrar", () => {
+  const state = fixture();
+  state.sessions[0].exercises[0].sets = [
+    { kg: 80, reps: 6, rir: 0, done: true },
+    { kg: 80, reps: 6, rir: "", done: true },
+    { kg: 80, reps: 6, rir: null, done: true },
+  ];
+  const exported = JSON.parse(JSON.stringify(llmDigest(state, { days: 30, now })));
+  assert.deepEqual(exported.entrenamiento[0].ejercicios[0].series.map((set) => set.rir), [0, null, null]);
+});
