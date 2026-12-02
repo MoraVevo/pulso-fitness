@@ -89,6 +89,23 @@ function profileTorso(shoulder, hip) {
 function profileHead(shoulder, x, y) {
   return segment(shoulder,[x-3,y+8],4,3,C.skin) + head(x,y);
 }
+// Cabeza de perfil con rasgos (oreja, ceja, ojo, boca); su centro local es (45, 64).
+function detailedProfileHead(x = 0, y = 0) {
+  return `<g transform="translate(${x} ${y})">`
+    + path("M32 63Q32 52 44 53Q54 53 55 64L58 69Q59 71 55 71L54 77Q53 81 47 81Q38 79 35 73Z", C.skin)
+    + path("M33 72Q27 66 30 57Q31 49 40 49Q49 46 55 53Q58 57 53 60Q49 58 45 60L40 62L38 70Z", C.hair)
+    + ellipse(38.8, 69, 2.5, 3.3, C.light)
+    + line("M50 63L53 62.7", C.hair, 1.2)
+    + ellipse(52.4, 65.5, .95, 1.1, C.hair)
+    + line("M51.8 74.5L54 74.3", C.shade, 1)
+    + "</g>";
+}
+// Coloca la cabeza detallada sobre un cuello que nace del hombro.
+function faceHead(shoulder, x, y, angle = 0) {
+  return segment(shoulder, [x - 1, y + 12], 4.4, 3.8, C.shade)
+    + `<g transform="translate(${x} ${y}) rotate(${angle}) translate(-45 -64)">`
+    + detailedProfileHead() + "</g>";
+}
 function endOnWeight(x, y, small = false) {
   const r = small ? 6 : 11;
   return ellipse(x-6,y-4,r*.7,r,C.plate)
@@ -106,4 +123,4 @@ function grip(x,y) {
   return ellipse(x,y,3.3,3.8,C.skin) + line(`M${x-1} ${y-2}l3 1`,C.light,1.4);
 }
 
-export { C, path, line, rect, ellipse, ground, segment, arm, leg, head, torso, dumbbell, barbell, tower, seat, arrow, profileTorso, profileHead, endOnWeight, cableHandle, grip };
+export { C, path, line, rect, ellipse, ground, segment, arm, leg, head, torso, dumbbell, barbell, tower, seat, arrow, profileTorso, profileHead, detailedProfileHead, faceHead, endOnWeight, cableHandle, grip };

@@ -2,7 +2,7 @@
 import {
   C, path, line, rect, ellipse, ground, segment, arm, leg, head, torso,
   dumbbell, barbell, tower, seat, arrow, profileTorso, profileHead,
-  endOnWeight, cableHandle, grip,
+  endOnWeight, cableHandle, grip, faceHead,
 } from "./exercise-drawing.js";
 
 function flatBench() {
@@ -97,23 +97,35 @@ function closeGripPress() {
     + arrow("M162 99V64", [162, 63], 180);
 }
 
+// Press de pecho en máquina de discos: respaldo reclinado, palanca que baja
+// desde un pivote trasero con el disco cargado y manijas frente al pecho.
 function machinePress(incline = false) {
   if (incline) return inclineMachinePress();
-  const shoulder = [96, 77];
-  const hip = [106, 122];
-  const hand = [149, 90];
-  return tower(188, 42)
-    + line("M201 42H163L150 83", C.metal, 6)
-    + line("M85 131V160M68 162H143", C.metal, 5)
-    + path("M76 65H87L98 124H86Z", C.pad)
-    + seat(88, 125, 42)
-    + leg([106, 121], [142, 133], [143, 157], true)
-    + arm([shoulder[0] - 4, shoulder[1] + 3], [112, 101], [hand[0] - 6, hand[1] - 5], true)
-    + leg([109, 124], [151, 138], [151, 157])
-    + profileTorso(shoulder, hip) + profileHead(shoulder, shoulder[0] - 3, shoulder[1] - 17)
-    + line(`M${hand[0]} ${hand[1] - 10}v20`, C.dark, 4)
-    + arm([shoulder[0] + 4, shoulder[1] + 7], [119, 111], hand) + grip(...hand)
-    + arrow("M146 118H174", [175, 118], -90);
+  const shoulder = [88, 82], hip = [102, 122];
+  const hand = [134, 86], farHand = [129, 82];
+  const pivot = [66, 30];
+  const lever = ([x, y], dx, color, width) =>
+    line(`M${pivot[0] + dx} ${pivot[1] - dx * .8}L${x - 8} ${y - 46}L${x + 2} ${y + 2}`, color, width);
+  const plate = (x, y, far) => ellipse(x, y, 17, 17, far ? C.plate : C.shoe)
+    + ellipse(x, y, 13, 13, far ? "#6f8892" : C.plate)
+    + ellipse(x, y, 4.5, 4.5, far ? C.metal : C.dark) + ellipse(x, y, 2, 2, "#c5d4da")
+    + (far ? "" : line(`M${x - 8} ${y - 8}q-3 4-3 9`, C.metal, 1.3));
+  return line("M40 162H160M58 160L62 22M50 24H112", C.metal, 5)
+    + line("M48 70H60M48 102H60", C.metal, 3)
+    // Palanca lejana con su disco, desplazada y en tonos claros.
+    + lever(farHand, -2, "#a5b8be", 5) + plate(farHand[0] - 9, farHand[1] - 46, true)
+    + path("M60 60Q59 53 66 52L71 52Q77 53 78 59L92 118L76 121Z", C.pad)
+    + line("M68 59L82 115", "#708b95", 1.5)
+    + seat(82, 122, 46)
+    + leg([hip[0] + 2, hip[1] - 1], [137, 123], [133, 156], true)
+    + arm([shoulder[0] - 2, shoulder[1] + 2], [108, 103], farHand, true) + grip(...farHand)
+    + leg([hip[0] + 5, hip[1] + 2], [143, 127], [141, 157])
+    + profileTorso(shoulder, hip) + faceHead(shoulder, 84, 58, -12)
+    + lever(hand, 0, C.metal, 6) + ellipse(...pivot, 6, 6, C.dark) + ellipse(...pivot, 2, 2, "#c5d4da")
+    + plate(hand[0] - 7, hand[1] - 44, false)
+    + line(`M${hand[0] - 6} ${hand[1] - 3}L${hand[0] + 7} ${hand[1] + 3}`, C.dark, 5)
+    + arm([shoulder[0] + 3, shoulder[1] + 5], [112, 106], hand) + grip(...hand)
+    + arrow("M152 88L184 80", [185, 80], -104);
 }
 
 // La palanca pivota desde abajo; el respaldo acompaña la inclinación del tronco.
@@ -165,20 +177,35 @@ function fly() {
     + arrow("M148 86Q149 65 132 54", [131, 53], 135);
 }
 
+// Pec deck de perfil: brazos casi extendidos que cierran las palancas
+// colgadas de un pivote superior delante del pecho.
 function pecDeck() {
-  return tower(179, 33) + line("M192 33H120L66 59M120 33L166 59", C.metal, 5)
-    + ellipse(120, 33, 6, 6, C.dark)
-    + rect(104, 68, 31, 59, C.pad, 5) + seat(98, 127, 44)
-    + leg([112, 123], [91, 140], [86, 157], true, -1)
-    + leg([128, 123], [149, 140], [154, 157])
-    + torso(120, 79) + head(120, 63)
-    + line("M66 59V101M166 59V101", C.metal, 4)
-    + rect(62, 85, 11, 22, C.pad, 3) + rect(159, 85, 11, 22, C.pad, 3)
-    + arm([105, 86], [78, 99], [78, 70], true)
-    + arm([135, 86], [152, 99], [152, 70])
-    + line("M74 67H81M149 67H156", C.dark, 4) + grip(78, 70) + grip(152, 70)
-    + arrow("M69 45Q87 40 98 52", [99, 53], -45)
-    + arrow("M164 45Q146 40 137 52", [136, 53], 45);
+  const shoulder = [97, 80];
+  const hip = [101, 122];
+  const hand = [147, 84];
+  const farHand = [142, 80];
+  const pivot = [108, 31];
+  const lever = ([x, y], color, width) =>
+    line(`M${pivot[0]} ${pivot[1]}Q${x + 8} ${pivot[1] - 2} ${x + 6} ${y - 14}L${x} ${y - 10}`, color, width);
+  const handle = ([x, y], color) => line(`M${x} ${y - 10}V${y + 9}`, color, 4.5);
+  return tower(14, 31)
+    // Bastidor: viga superior desde la torre, poste del respaldo y base.
+    + line(`M27 31H${pivot[0]}M72 31V160M40 162H150`, C.metal, 5)
+    + line("M27 31H72", C.dark, 1.5)
+    // Palanca y manija del lado lejano, más claras para dar profundidad.
+    + lever(farHand, "#a5b8be", 5) + handle(farHand, C.plate)
+    + path("M74 60Q75 54 81 54H86Q91 54 91 60L95 120H79Z", C.pad)
+    + line("M82 60L86 117", "#708b95", 1.5)
+    + line("M84 92H72", C.metal, 4)
+    + seat(80, 122, 46)
+    + leg([hip[0] + 2, hip[1] - 1], [137, 123], [136, 156], true)
+    + arm([shoulder[0] - 2, shoulder[1] + 2], [118, 95], farHand, true) + grip(...farHand)
+    + leg([hip[0] + 5, hip[1] + 2], [143, 127], [143, 157])
+    + profileTorso(shoulder, hip) + faceHead(shoulder, shoulder[0] + 2, shoulder[1] - 24)
+    + lever(hand, C.metal, 6) + ellipse(...pivot, 6, 6, C.dark) + ellipse(...pivot, 2, 2, "#c5d4da")
+    + handle(hand, C.dark)
+    + arm([shoulder[0] + 3, shoulder[1] + 5], [122, 100], hand) + grip(...hand)
+    + arrow("M160 82Q176 78 189 86", [190, 87], -63);
 }
 
 function cableFly() {

@@ -3,6 +3,7 @@
 import {
   C, path, line, rect, ellipse, ground, segment, arm, leg, head, torso,
   dumbbell, tower, seat, arrow, profileTorso, profileHead, endOnWeight, grip,
+  detailedProfileHead,
 } from "./exercise-drawing.js";
 
 const lyingHead = (x, y, angle = -90) =>
@@ -67,17 +68,6 @@ function hackSquat() {
     + line("M139 78L145 87", C.dark, 4)
     + arm([138, 82], [126, 101], [142, 84]) + grip(142, 84)
     + arrow("M182 104L201 86", [202, 85], -133);
-}
-
-function detailedProfileHead(x = 0, y = 0) {
-  return `<g transform="translate(${x} ${y})">`
-    + path("M32 63Q32 52 44 53Q54 53 55 64L58 69Q59 71 55 71L54 77Q53 81 47 81Q38 79 35 73Z", C.skin)
-    + path("M33 72Q27 66 30 57Q31 49 40 49Q49 46 55 53Q58 57 53 60Q49 58 45 60L40 62L38 70Z", C.hair)
-    + ellipse(38.8, 69, 2.5, 3.3, C.light)
-    + line("M50 63L53 62.7", C.hair, 1.2)
-    + ellipse(52.4, 65.5, .95, 1.1, C.hair)
-    + line("M51.8 74.5L54 74.3", C.shade, 1)
-    + "</g>";
 }
 
 // Prensa a 45°: el respaldo sostiene el torso y ambas suelas empujan el trineo.
