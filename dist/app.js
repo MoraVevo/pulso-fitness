@@ -351,7 +351,6 @@ function getSession() {
 function render() {
   const nav = [
     ["home", "home", "Resumen"],
-    ["nutrition", "food", "Alimentación"],
     ["training", "dumbbell", "Entrenamiento"],
     ["progress", "chart", "Mi progreso"],
   ];
@@ -359,7 +358,6 @@ function render() {
     `<button class="nav-btn ${view === id ? "active" : ""}" data-nav="${id}">${icon(ico)}${label}${view === id ? '<i class="dot"></i>' : ""}</button>`;
   $("#app").innerHTML =
     `<aside class="sidebar"><div class="brand"><img src="icon.svg" alt="">pulso<span class="brand-dot">.</span></div><p class="brand-sub">PEQUEÑOS PASOS. GRAN CAMBIO.</p><div class="nav-label">MI DÍA A DÍA</div><nav aria-label="Navegación principal">${nav.map(navItem).join("")}<div class="nav-label second">A MI MEDIDA</div>${[
-      ["library", "book", "Biblioteca"],
       ["goals", "target", "Mis objetivos"],
     ]
       .map(navItem)
@@ -367,11 +365,9 @@ function render() {
         "",
       )}</nav><div class="sidebar-bottom"><div class="side-note">${icon("leaf")}<strong>El progreso está en lo simple.</strong><p>Un registro a la vez. Construye hábitos que se queden contigo.</p><button class="text-btn" data-action="export">Guardar una copia ${icon("download")}</button></div><div class="profile"><div class="avatar">${esc((state.goals.name || "Tú").slice(0, 2).toUpperCase())}</div><div><strong>${esc(state.goals.name || "Tu espacio")}</strong><small>${state.demo ? "Vista de ejemplo" : "Mi diario personal"}</small></div>${iconButton("settings", "settings", "Configurar objetivos")}</div></div></aside><main class="main"><header class="topbar"><div class="mobile-brand"><img src="icon.svg" alt="">pulso.</div><div class="breadcrumb">Mi espacio <span>/</span> <strong>${pageNames[view]}</strong></div><div class="top-actions"><span class="status-chip"><i></i>${storageFailed ? "Guardado no disponible" : "Guardado en este dispositivo"}</span><div class="date-control">${icon("calendar")}<input id="selected-date" type="date" value="${selectedDate}" max="${today()}" aria-label="Fecha del diario"></div>${iconButton("download", "export", "Exportar copia de seguridad")}</div></header>${state.demo ? `<div class="demo-banner"><span>${icon("spark")} Estás explorando con datos de ejemplo.</span><button class="text-btn" data-action="start">Empezar mis registros ${icon("arrow")}</button></div>` : ""}${storageFailed ? '<div class="info-box">El almacenamiento no está disponible. Exporta una copia antes de cerrar.</div>' : ""}<div id="page">${{ home: homePage, nutrition: nutritionPage, training: trainingPage, progress: progressPage, library: libraryPage, goals: goalsPage }[view]()}</div><footer class="footer"><span>${icon("heart")} Hecho para avanzar a tu ritmo.</span><span>${icon("lock")} Tus registros se guardan en este navegador.</span></footer></main><nav class="mobile-nav" aria-label="Navegación móvil"><span class="nav-pill" aria-hidden="true"></span>${[
         ["home", "home", "Hoy"],
-        ["nutrition", "food", "Comida"],
         ["training", "dumbbell", "Entreno"],
         ["progress", "chart", "Progreso"],
-        ["library", "book", "Biblioteca"],
-        ["goals", "target", "Objetivos"],
+          ["goals", "target", "Objetivos"],
       ]
         .map(
           ([id, ico, label]) =>
@@ -502,26 +498,9 @@ function weekChart() {
   return `<div class="chart-container"><div class="chart-lines">${[top, (top / 3) * 2, top / 3, 0].map((n) => `<div class="chart-line"><span>${fmt(n / 1000, n % 1000 ? 1 : 0)}k</span></div>`).join("")}</div><div class="bar-chart">${days.map((d, i) => `<div class="chart-column"><span class="chart-tooltip">${dateLabel(d)} · ${fmt(values[i])} kcal</span><div class="bar ${d === selectedDate ? "active" : ""}" style="height:${(values[i] / top) * 100}%" title="${dateLabel(d)}: ${fmt(values[i])} kcal"></div><span class="bar-label">${["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"][i]}</span></div>`).join("")}</div></div>`;
 }
 function homePage() {
-  const w = weightStats(state.weights, selectedDate),
-    stats = currentTrainingStats();
-  const sessionDays = new Set(
-    [...state.sessions
-      .filter((s) => s.finished && s.date <= selectedDate)
-      .map((s) => s.date), ...(state.cardio || []).filter((r) => r.date <= selectedDate).map((r) => r.date)],
-  );
-  const greeting =
-    selectedDate === today()
-      ? "Cada día cuenta."
-      : `Tu día, ${dateLabel(selectedDate)}.`;
-  return `${heading(greeting, `Tu alimentación, tu entrenamiento y tú. Todo en un solo lugar.`, button("Registrar peso", "weight", "scale", "") + button("Registrar alimento", "add-food"))}<section class="hero"><div><div class="eyebrow">UN POCO MEJOR, CADA DÍA</div><h2>Lo importante es seguir<br>construyendo tu mejor versión.</h2><p>Come con intención. Entrena a tu ritmo.<br>Nosotros te ayudamos a ver el camino.</p></div><svg class="hero-art" viewBox="0 0 310 200" fill="none" aria-hidden="true"><circle cx="169" cy="108" r="87" stroke="#c8d4b0"/><circle cx="169" cy="108" r="67" stroke="#c8d4b0"/><path d="M104 150c-19-30-11-80 20-99 31-19 69-1 77 24 8 26-16 67-41 83-25 16-43 12-56-8Z" fill="#b4c68e" transform="rotate(25 150 100)"/><path d="M115 148c-16-25-10-66 15-81 25-16 57-2 64 20 7 21-13 55-34 68-20 13-35 10-45-7Z" fill="#e3ecc5" transform="rotate(25 150 100)"/><ellipse cx="153" cy="117" rx="24" ry="29" fill="#b69c6c" transform="rotate(25 153 117)"/><path d="M231 57c12-17 28-18 39-14-4 20-19 26-33 24m-6 17c15-5 29-2 34 12-21 9-30 0-34-6" fill="#9fb780"/><path d="M223 110c7-19 10-43 22-55" stroke="#8ca36e" stroke-width="2"/><circle cx="82" cy="52" r="4" fill="#c2cc9d"/><path d="M74 120v12m-6-6h12M211 153v10m-5-5h10" stroke="#a6b88a" stroke-width="2"/></svg><div class="hero-pill">${icon("leaf")}<div><strong>${sessionDays.size}</strong>días de movimiento</div></div></section><section class="stats-grid">${calorieCard()}${macrosCard()}${trainingCard()}</section><section class="two-col"><article class="card"><div class="section-heading"><div><h2>Tu plato, tu día</h2><p>Pequeñas decisiones que suman.</p></div><button class="text-btn" data-nav="nutrition">Ver diario ${icon("arrow")}</button></div>${meals
-    .map((meal) => {
-      const entries = datedEntries().filter((e) => e.meal === meal),
-        t = mealTotals(entries);
-      return `<div class="meal-row"><div class="food-emoji">${mealEmoji[meal]}</div><div class="meal-info"><h3>${meal}</h3><p>${entries.length ? entries.map((e) => esc(e.food.name)).join(" · ") : "Tu próximo registro empieza aquí"}</p></div><div class="meal-right"><div class="meal-kcal">${entries.length ? fmt(t.kcal) : "—"}<small>${entries.length ? "kcal registradas" : "Sin registrar"}</small></div>${iconButton("plus", "add-food", `Añadir a ${meal}`, `data-meal="${meal}"`)}</div></div>`;
-    })
-    .join(
-      "",
-    )}</article><article class="card"><div class="section-heading"><div><h2>Una semana de equilibrio</h2><p>Tu consumo de energía, día a día.</p></div><span class="tag">${dateLabel(weekDays(selectedDate)[0])} — ${dateLabel(weekDays(selectedDate)[6])}</span></div>${weekChart()}<div class="chart-note"><div class="small-symbol">${icon("chart")}</div><div><strong>${state.entries.some((e) => weekDays(selectedDate).includes(e.date)) ? "Cada registro te ayuda a conocerte mejor." : "Tu semana empieza con el primer registro."}</strong><p>Los días sin registros no indican consumo cero.</p></div></div></article></section><section class="bottom-grid"><article class="card weight-card"><div><div class="weight-label">Tu peso más reciente</div><div class="weight-content"><div><span class="big-number">${w.latest !== null ? fmt(w.latest, 1) : "—"}</span><span class="unit">kg</span></div>${w.change !== null ? `<span class="delta">${w.change > 0 ? "+" : ""}${fmt(w.change, 1)} kg entre medias</span>` : ""}</div></div>${miniWeightChart()}${iconButton("plus", "weight", "Registrar peso")}</article><article class="card goal-card"><div class="goal-icon">${icon("target")}</div><div><h3>Tu objetivo, a tu medida</h3><p>${state.goals.mode === "lose" ? "Perder peso" : state.goals.mode === "gain" ? "Ganar peso" : "Mantener peso"} · ${fmt(state.goals.weight, 1)} kg de objetivo<br>${fmt(state.goals.kcal)} kcal al día · ${state.goals.sessions} entrenamientos por semana</p></div>${iconButton("arrow", "settings", "Editar objetivos")}</article></section>`;
+  const w = weightStats(state.weights, selectedDate);
+  const greeting = selectedDate === today() ? "Cada día cuenta." : `Tu día, ${dateLabel(selectedDate)}.`;
+  return `${heading(greeting, "Tu entrenamiento y tu progreso, en un solo lugar.", button("Registrar peso", "weight", "scale", "") + button("Nueva sesión", "new-session", "plus"))}<div class="grid-2">${trainingCard()}<article class="card weight-card"><div><div class="weight-label">Tu peso más reciente</div><div class="weight-content"><div><span class="big-number">${w.latest !== null ? fmt(w.latest, 1) : "—"}</span><span class="unit">kg</span></div>${w.change !== null ? `<span class="delta">${w.change > 0 ? "+" : ""}${fmt(w.change, 1)} kg entre medias</span>` : ""}</div></div>${miniWeightChart()}${iconButton("plus", "weight", "Registrar peso")}</article></div><article class="card goal-card spacer-top"><div class="goal-icon">${icon("target")}</div><div><h3>Tu objetivo, a tu medida</h3><p>${state.goals.mode === "lose" ? "Perder peso" : state.goals.mode === "gain" ? "Ganar peso" : "Mantener peso"} · ${fmt(state.goals.weight, 1)} kg de objetivo<br>${state.goals.sessions} entrenamientos por semana</p></div>${iconButton("arrow", "settings", "Editar objetivos")}</article>`;
 }
 function miniWeightChart() {
   const ws = state.weights
@@ -626,13 +605,12 @@ function patternOverview() {
       ([label, t, unit, sub]) =>
         `<div class="pattern-cell"><h3>${label}</h3><strong class="big-number">${t.sets}</strong><span>${unit}</span><small>${label === "Cardio" ? `${fmt(t.volume)} kcal activas` : `${fmt(t.volume)} ${sub}`}</small></div>`,
     )
-    .join("")}</div><p class="help-text">Cada serie cuenta una vez en el patrón de su ejercicio, con la misma ventana del desglose por músculo. El cardio se registra por tiempo; sus kcal activas se suman al objetivo del día.</p></section>`;
+    .join("")}</div><p class="help-text">Cada serie cuenta una vez en el patrón de su ejercicio, con la misma ventana del desglose por músculo. El cardio se registra por tiempo y sus kcal activas son aproximadas.</p></section>`;
 }
 function dayCardioSection() {
   const dates = trainingDays(selectedDate, trainingMode()).filter((d) => d <= selectedDate);
   const records = (state.cardio || []).filter((r) => dates.includes(r.date))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const energy = dailyEnergy(state, selectedDate);
   const day = records.filter((r) => r.date === selectedDate);
   const minutes = day.reduce((n, r) => n + r.minutes, 0);
   const rows = (list) => list.map((r) => {
@@ -640,7 +618,7 @@ function dayCardioSection() {
     return `<article class="cardio-entry"><div class="cardio-entry-icon">${icon("clock")}</div><div class="cardio-entry-info"><h3>${esc(activity.name)}</h3><p>${esc(activity.label)}</p><span>${fmt(r.minutes, r.minutes % 1 ? 1 : 0)} min · ${r.source === "estimate" ? `Estimación · ${fmt(r.weightKg, 1)} kg` : "Kcal activas introducidas"}</span>${r.notes ? `<p>${esc(r.notes)}</p>` : ""}</div><div class="cardio-entry-energy"><strong>${fmt(r.kcal)}</strong><small>kcal activas</small><div>${iconButton("edit", "edit-cardio", "Editar " + activity.name, `data-id="${r.id}"`)}${iconButton("trash", "delete-cardio", "Eliminar " + activity.name, `data-id="${r.id}"`)}</div></div></article>`;
   }).join("");
   const earlier = [...new Set(records.filter((r) => r.date !== selectedDate).map((r) => r.date))];
-  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("clock")}</div><div><h3>Cardio</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${day.length ? `${fmt(minutes, minutes % 1 ? 1 : 0)} min · ${fmt(cardioTotals(state.cardio, [selectedDate]).kcal)} kcal activas` : "se registra por tiempo"}</p></div>${iconButton("plus", "new-cardio", "Registrar cardio")}</div>${day.length ? rows(day) : `<p class="help-text" style="margin-top:12px">Sin cardio en esta fecha. Se registra por tiempo y cuenta como un ejercicio más del día.</p>`}<p class="help-text" style="margin-top:12px">Objetivo de hoy: base ${fmt(energy.base)} kcal + cardio ${fmt(energy.cardio)} kcal = ${fmt(energy.target)} kcal.</p>${earlier.length ? `<details class="cardio-history"><summary>Otros días del periodo</summary>${earlier.map((d) => `<h3 class="cardio-date">${dateLabel(d, { weekday: "long", day: "numeric", month: "short" })}</h3>${rows(records.filter((r) => r.date === d))}`).join("")}</details>` : ""}<details class="cardio-method"><summary>Cómo se estiman las kcal</summary><p>Se usan la actividad, el tiempo y el peso que confirmas al registrar. Se descuenta el gasto en reposo de ese tiempo: son kcal activas aproximadas, no una medición individual.</p><p>Referencia para adultos de 19 a 59 años. Para otras actividades, intensidades o edades, introduce las kcal activas de tu dispositivo.</p><p>Los macros conservan tus metas configuradas. Si tu mantenimiento ya incluye este cardio, el ajuste puede contarlo dos veces; puedes revisar tu objetivo base.</p><a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio de Actividades Físicas 2024</a></details></div>`;
+  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("clock")}</div><div><h3>Cardio</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${day.length ? `${fmt(minutes, minutes % 1 ? 1 : 0)} min · ${fmt(cardioTotals(state.cardio, [selectedDate]).kcal)} kcal activas` : "se registra por tiempo"}</p></div>${iconButton("plus", "new-cardio", "Registrar cardio")}</div>${day.length ? rows(day) : `<p class="help-text" style="margin-top:12px">Sin cardio en esta fecha. Se registra por tiempo y cuenta como un ejercicio más del día.</p>`}${earlier.length ? `<details class="cardio-history"><summary>Otros días del periodo</summary>${earlier.map((d) => `<h3 class="cardio-date">${dateLabel(d, { weekday: "long", day: "numeric", month: "short" })}</h3>${rows(records.filter((r) => r.date === d))}`).join("")}</details>` : ""}<details class="cardio-method"><summary>Cómo se estiman las kcal</summary><p>Se usan la actividad, el tiempo y el peso que confirmas al registrar. Se descuenta el gasto en reposo de ese tiempo: son kcal activas aproximadas, no una medición individual.</p><p>Referencia para adultos de 19 a 59 años. Para otras actividades, intensidades o edades, introduce las kcal activas de tu dispositivo.</p><a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio de Actividades Físicas 2024</a></details></div>`;
 }
 
 function cardioModal(entry) {
@@ -648,7 +626,7 @@ function cardioModal(entry) {
   const date = entry?.date || selectedDate;
   const canEstimate = state.profile?.age >= 19 && state.profile.age <= 59;
   const weight = entry?.weightKg ?? cardioWeightForDate(state, date);
-  openModal(entry ? "Editar cardio" : "Registrar cardio", "Tus minutos también forman parte del diario.", `<form id="cardio-form" class="cardio-modal"><div class="form-grid"><div class="field wide"><label for="cardio-activity">Actividad</label><select id="cardio-activity">${cardioActivities.map((a) => `<option value="${a.id}" ${a.id === activity.groupId ? "selected" : ""}>${a.name}</option>`).join("")}</select></div><div class="field wide"><label for="cardio-effort">Ritmo o intensidad</label><select id="cardio-effort" name="activityId"></select></div><div class="field"><label for="cardio-date">Fecha</label><input id="cardio-date" name="date" type="date" required max="${today()}" value="${date}"></div><div class="field"><label for="cardio-minutes">Duración · min</label><input id="cardio-minutes" name="minutes" type="number" inputmode="decimal" required min="0.1" max="1440" step="0.1" value="${entry?.minutes ?? 30}"></div><div class="field wide"><label for="cardio-source">Calorías activas</label><select id="cardio-source" name="source"><option value="estimate" ${!canEstimate ? "disabled" : ""}>Estimar con duración y peso</option><option value="manual">Introducir kcal de reloj o máquina</option></select></div><div id="cardio-weight-field" class="field wide"><label for="cardio-weight">Peso para este registro · kg</label><input id="cardio-weight" name="weightKg" type="number" inputmode="decimal" required min="30" max="300" step="0.1" value="${weight == null ? "" : Math.round(weight * 10) / 10}"><small>Confirma tu peso en esa fecha. Se conserva con el registro.</small></div><div id="cardio-kcal-field" class="field wide"><label for="cardio-kcal">Kcal activas del dispositivo</label><input id="cardio-kcal" name="kcal" type="number" inputmode="numeric" required min="0" max="20000" step="1" value="${entry?.kcal ?? ""}"><small>Usa calorías activas, sin incluir las calorías en reposo.</small></div><div class="field wide"><label for="cardio-notes">Nota · opcional</label><input id="cardio-notes" name="notes" maxlength="1000" placeholder="Ruta, distancia, sensaciones…" value="${esc(entry?.notes || "")}"></div></div><div class="cardio-preview" aria-live="polite" aria-atomic="true"><output id="cardio-preview"></output><small>Se suman al objetivo de alimentación de esta fecha.</small></div><button type="submit" class="btn primary full">${icon("check")}Guardar cardio</button><p id="cardio-estimate-note" class="source-note">Estimación orientativa de kcal activas para adultos de 19 a 59 años. <a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio 2024</a>. No usar durante embarazo o lactancia.</p>${!canEstimate ? '<p class="help-text spacer-top">La estimación requiere un perfil de 19 a 59 años. Puedes registrar las kcal activas de tu dispositivo.</p>' : ""}</form>`);
+  openModal(entry ? "Editar cardio" : "Registrar cardio", "Tus minutos también forman parte del diario.", `<form id="cardio-form" class="cardio-modal"><div class="form-grid"><div class="field wide"><label for="cardio-activity">Actividad</label><select id="cardio-activity">${cardioActivities.map((a) => `<option value="${a.id}" ${a.id === activity.groupId ? "selected" : ""}>${a.name}</option>`).join("")}</select></div><div class="field wide"><label for="cardio-effort">Ritmo o intensidad</label><select id="cardio-effort" name="activityId"></select></div><div class="field"><label for="cardio-date">Fecha</label><input id="cardio-date" name="date" type="date" required max="${today()}" value="${date}"></div><div class="field"><label for="cardio-minutes">Duración · min</label><input id="cardio-minutes" name="minutes" type="number" inputmode="decimal" required min="0.1" max="1440" step="0.1" value="${entry?.minutes ?? 30}"></div><div class="field wide"><label for="cardio-source">Calorías activas</label><select id="cardio-source" name="source"><option value="estimate" ${!canEstimate ? "disabled" : ""}>Estimar con duración y peso</option><option value="manual">Introducir kcal de reloj o máquina</option></select></div><div id="cardio-weight-field" class="field wide"><label for="cardio-weight">Peso para este registro · kg</label><input id="cardio-weight" name="weightKg" type="number" inputmode="decimal" required min="30" max="300" step="0.1" value="${weight == null ? "" : Math.round(weight * 10) / 10}"><small>Confirma tu peso en esa fecha. Se conserva con el registro.</small></div><div id="cardio-kcal-field" class="field wide"><label for="cardio-kcal">Kcal activas del dispositivo</label><input id="cardio-kcal" name="kcal" type="number" inputmode="numeric" required min="0" max="20000" step="1" value="${entry?.kcal ?? ""}"><small>Usa calorías activas, sin incluir las calorías en reposo.</small></div><div class="field wide"><label for="cardio-notes">Nota · opcional</label><input id="cardio-notes" name="notes" maxlength="1000" placeholder="Ruta, distancia, sensaciones…" value="${esc(entry?.notes || "")}"></div></div><div class="cardio-preview" aria-live="polite" aria-atomic="true"><output id="cardio-preview"></output><small>Las kcal activas son una referencia del esfuerzo registrado.</small></div><button type="submit" class="btn primary full">${icon("check")}Guardar cardio</button><p id="cardio-estimate-note" class="source-note">Estimación orientativa de kcal activas para adultos de 19 a 59 años. <a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio 2024</a>. No usar durante embarazo o lactancia.</p>${!canEstimate ? '<p class="help-text spacer-top">La estimación requiere un perfil de 19 a 59 años. Puedes registrar las kcal activas de tu dispositivo.</p>' : ""}</form>`);
   const form = $("#cardio-form");
   const source = $("#cardio-source");
   const effort = $("#cardio-effort");
@@ -695,7 +673,7 @@ function cardioModal(entry) {
     selectedDate = record.date;
     currentSessionId = null;
     closeModal();
-    save("Cardio guardado. Objetivo de alimentación actualizado.");
+    save("Cardio guardado.");
   });
 }
 
@@ -1311,7 +1289,6 @@ function progressPage() {
   return `${heading("El cambio se ve con perspectiva.", "Mira tus tendencias. Celebra la constancia.", button("Registrar peso", "weight", "plus"), "MI PROGRESO")}<div class="tabs" role="tablist" aria-label="Estadísticas">${[
     ["weight", "Peso corporal"],
     ["strength", "Fuerza y volumen"],
-    ["nutrition", "Alimentación"],
   ]
     .map(
       ([id, label]) =>
@@ -1369,7 +1346,7 @@ function progressPage() {
               ? muscleVolumeCard()
               : `<div class="grid-2">${muscleVolumeCard()}${exerciseProgressCard()}</div>`
           }`
-        : `${nutritionStats()}`
+        : ""
   }`;
 }
 function weightPlot(weights) {
@@ -1613,69 +1590,28 @@ function foodTiles() {
         "search",
       );
 }
-function goalsForm(onboarding = false) {
+function goalsForm() {
   const g = state.goals;
-  if (onboarding) return onboardingForm();
-  return `<form id="goals-form" data-onboarding="${onboarding}"><div class="info-box">Los objetivos son estimaciones editables de tu plan personal, no una recomendación clínica.</div><div class="form-grid"><div class="field"><label for="goal-name">¿Cómo te llamas?</label><input id="goal-name" name="name" value="${esc(onboarding ? "" : g.name)}" placeholder="Tu nombre" maxlength="40"></div><div class="field"><label for="goal-mode">Mi objetivo es</label><select id="goal-mode" name="mode">${[
-    ["lose", "Perder peso"],
-    ["maintain", "Mantener peso"],
-    ["gain", "Ganar peso"],
-  ]
-    .map(
-      ([id, label]) =>
-        `<option value="${id}" ${g.mode === id ? "selected" : ""}>${label}</option>`,
-    )
-    .join(
-      "",
-    )}</select></div><div class="field"><label for="goal-calories">Objetivo base diario · kcal</label><input id="goal-calories" name="kcal" type="number" min="1" max="10000" step="1" required value="${g.kcal}"></div><div class="field"><label for="goal-maintenance">Mantenimiento estimado · kcal</label><input id="goal-maintenance" name="maintenance" type="number" min="1" max="10000" step="1" required value="${g.maintenance}"><small>Introduce el gasto diario estimado de tu plan.</small></div><div class="field"><label for="goal-protein">Proteínas · g al día</label><input id="goal-protein" name="protein" type="number" min="0" max="1000" step="1" required value="${g.protein}"></div><div class="field"><label for="goal-carbs">Carbohidratos · g al día</label><input id="goal-carbs" name="carbs" type="number" min="0" max="1000" step="1" required value="${g.carbs}"></div><div class="field"><label for="goal-fat">Grasas · g al día</label><input id="goal-fat" name="fat" type="number" min="0" max="1000" step="1" required value="${g.fat}"></div><div class="field"><label for="goal-weight">Peso objetivo · kg</label><input id="goal-weight" name="weight" type="number" min="1" max="500" step="0.1" required value="${g.weight}"></div><div class="field"><label for="goal-sessions">Entrenamientos por semana</label><input id="goal-sessions" name="sessions" type="number" min="1" max="14" step="1" required value="${g.sessions}"></div><div class="field"><label>Balance planificado</label><div id="goal-balance" class="info-box no-margin">${goalBalance(g)}</div></div><div class="field wide"><small>Las metas de macros equivalen aproximadamente a <span id="macro-kcal">${fmt(g.protein * 4 + g.carbs * 4 + g.fat * 9)}</span> kcal. Puedes ajustarlas de forma independiente al objetivo calórico.</small></div></div><div class="settings-actions"><button type="submit" class="btn primary">${icon("check")}${onboarding ? "Empezar mi diario" : "Guardar objetivos"}</button>${onboarding ? '<button type="button" class="btn" data-action="close">Seguir explorando</button>' : ""}</div><p class="help-text spacer-top">El balance planificado es la diferencia entre tu objetivo de calorías y el mantenimiento estimado que introduces. Las kcal activas del cardio registrado se suman siempre al objetivo de alimentación de esa fecha. Si tu mantenimiento ya incluye ese cardio, revisa tu base para evitar contarlo dos veces. Los macros no cambian automáticamente.</p></form>`;
+  return `<form id="goals-form"><div class="form-grid"><div class="field"><label for="goal-name">¿Cómo te llamas?</label><input id="goal-name" name="name" value="${esc(g.name)}" maxlength="40" placeholder="Tu nombre"></div><div class="field"><label for="goal-mode">Mi objetivo es</label><select id="goal-mode" name="mode">${[["lose", "Perder peso"], ["maintain", "Mantener peso"], ["gain", "Ganar peso"]].map(([id, label]) => `<option value="${id}" ${g.mode === id ? "selected" : ""}>${label}</option>`).join("")}</select></div><div class="field"><label for="goal-weight">Peso objetivo · kg</label><input id="goal-weight" name="weight" type="number" min="1" max="500" step="any" required value="${g.weight}"></div><div class="field"><label for="goal-sessions">Entrenamientos por semana</label><input id="goal-sessions" name="sessions" type="number" min="1" max="14" step="1" required value="${g.sessions}"></div></div><div class="settings-actions"><button type="submit" class="btn primary">${icon("check")}Guardar objetivos</button></div></form>`;
 }
 function onboardingForm() {
   return `<form id="onboarding-form">
-    <div class="info-box">Con estos datos calculamos una referencia inicial de mantenimiento y calorías diarias. Es una estimación editable, no sustituye una evaluación profesional.</div>
+    <div class="info-box">Estos datos permiten personalizar tu diario y las estimaciones opcionales de cardio y medidas corporales.</div>
     <div class="form-grid">
       <div class="field"><label for="profile-age">Edad · años</label><input id="profile-age" name="age" type="number" inputmode="numeric" min="18" max="100" required placeholder="Ej. 28"></div>
-      <div class="field"><label for="profile-sex">Sexo usado por la fórmula</label><select id="profile-sex" name="sex" required><option value="" disabled selected>Seleccionar</option><option value="female">Mujer</option><option value="male">Hombre</option></select></div>
+      <div class="field"><label for="profile-sex">Sexo para la estimación corporal</label><select id="profile-sex" name="sex" required><option value="" disabled selected>Seleccionar</option><option value="female">Mujer</option><option value="male">Hombre</option></select></div>
       <div class="field"><label for="profile-height">Estatura · cm</label><input id="profile-height" name="height" type="number" inputmode="decimal" min="120" max="230" step="0.1" required placeholder="Ej. 170"></div>
       <div class="field"><label for="profile-weight">Peso actual · kg</label><input id="profile-weight" name="weight" type="number" inputmode="decimal" min="30" max="300" step="0.1" required placeholder="Ej. 70"></div>
-      <div class="field wide"><label for="profile-activity">Actividad diaria habitual</label><select id="profile-activity" name="activity" required><option value="" disabled selected>Seleccionar</option><option value="sedentary">Principalmente sentado</option><option value="light">Ligera · camino parte del día</option><option value="moderate">Moderada · activo buena parte del día</option><option value="high">Alta · trabajo físico o mucha actividad</option></select><small>Considera tu día habitual, además de tus entrenamientos.</small></div>
+      <input name="activity" type="hidden" value="moderate">
       <div class="field"><label for="profile-mode">Mi objetivo</label><select id="profile-mode" name="mode"><option value="lose">Perder peso</option><option value="maintain" selected>Mantener peso</option><option value="gain">Ganar peso</option></select></div>
       <div class="field"><label for="profile-goal-weight">Peso objetivo · kg (opcional)</label><input id="profile-goal-weight" name="goalWeight" type="number" inputmode="decimal" min="1" max="500" step="0.1" placeholder="Por defecto, tu peso actual"></div>
     </div>
     <div class="settings-actions"><button type="submit" class="btn primary">${icon("check")}Crear mi diario</button></div>
-    <p class="help-text spacer-top">Solo para adultos (18+); no aplica durante embarazo o lactancia. Puedes ajustar calorías y macros después en Mis objetivos. Tus registros comienzan vacíos.</p>
+    <p class="help-text spacer-top">Tus registros comienzan vacíos. Las estimaciones de cardio no aplican durante embarazo o lactancia.</p>
   </form>`;
 }
-const activityFactors = {
-  sedentary: 1.2,
-  light: 1.375,
-  moderate: 1.55,
-  high: 1.725,
-};
 function initialGoals(profile) {
-  const base =
-    10 * profile.weight +
-    6.25 * profile.height -
-    5 * profile.age +
-    (profile.sex === "male" ? 5 : -161);
-  const maintenance = Math.round(base * activityFactors[profile.activity]);
-  const mode = profile.mode;
-  const kcal = Math.max(
-    1000,
-    Math.round(
-      maintenance * (mode === "lose" ? 0.9 : mode === "gain" ? 1.1 : 1),
-    ),
-  );
-  return {
-    name: "",
-    kcal,
-    maintenance,
-    protein: Math.round((kcal * 0.25) / 4),
-    carbs: Math.round((kcal * 0.45) / 4),
-    fat: Math.round((kcal * 0.3) / 9),
-    weight: profile.goalWeight || profile.weight,
-    sessions: 4,
-    mode,
-  };
+  return { ...defaults().goals, mode: profile.mode, weight: profile.goalWeight || profile.weight };
 }
 function goalBalance(g) {
   const delta = g.kcal - g.maintenance;
@@ -1713,43 +1649,12 @@ function bindPage() {
 function bindGoals() {
   const form = $("#goals-form");
   if (!form) return;
-  form.addEventListener("input", () => {
-    const data = new FormData(form);
-    const g = Object.fromEntries(data);
-    $("#goal-balance").innerHTML = goalBalance({
-      kcal: +g.kcal,
-      maintenance: +g.maintenance,
-    });
-    $("#macro-kcal").textContent = fmt(
-      +g.protein * 4 + +g.carbs * 4 + +g.fat * 9,
-    );
-  });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
     const data = Object.fromEntries(new FormData(form));
-    const g = { ...data, name: data.name.trim() };
-    for (const k of [
-      "kcal",
-      "maintenance",
-      "protein",
-      "carbs",
-      "fat",
-      "weight",
-      "sessions",
-    ])
-      g[k] = Number(data[k]);
-    const delta = g.kcal - g.maintenance;
-    if (
-      (g.mode === "lose" && delta >= 0) ||
-      (g.mode === "gain" && delta <= 0) ||
-      (g.mode === "maintain" && delta !== 0)
-    ) {
-      toast("Ajusta las calorías para que coincidan con el objetivo elegido.");
-      return;
-    }
-    state.goals = g;
-    save("Objetivos guardados. Tu siguiente paso empieza aquí.");
+    state.goals = { ...state.goals, name: data.name.trim(), mode: data.mode, weight: Number(data.weight), sessions: Number(data.sessions) };
+    save("Objetivos guardados.");
   });
 }
 function bindOnboarding() {
@@ -2419,19 +2324,18 @@ function confirmModal(title, description, onConfirm, label = "Confirmar") {
 
 // ===== Consulta de datos con una IA =====
 
-const LLM_GUIDE = `Actúa como el analista de mi diario Pulso, donde registro mi alimentación, mi entrenamiento, mi cardio, mi peso y análisis por video de mis series. Más abajo te paso mis datos reales en JSON. Léelos una vez y respóndeme a partir de ellos sin repetir estas instrucciones.
+const LLM_GUIDE = `Actúa como el analista de mi diario Pulso, donde registro mi entrenamiento, mi cardio, mi peso y análisis por video de mis series. Más abajo te paso mis datos reales en JSON. Léelos una vez y respóndeme a partir de ellos sin repetir estas instrucciones.
 
 CÓMO LEER LOS DATOS
-- "perfil" y "objetivos": mis datos y metas configuradas. El objetivo de kcal es el plan base; el déficit o superávit es el planificado frente al mantenimiento, no una medición de mi gasto real.
-- "alimentacion": por día, totales y cada comida registrada. Los valores por alimento son de referencia (USDA SR28) aplicados a los gramos que anoté. Un día sin registro significa "no registrado", no cero.
+- "perfil" y "objetivos": mis datos y metas configuradas. Las metas de peso y entrenamiento son configurables.
 - "entrenamiento": mis sesiones y sus series completadas (kg × reps). "rir" son las repeticiones que creo me quedaban al terminar la serie: 0 indica que anoté ninguna en reserva (al fallo); null indica que no lo anoté. Pulso cuenta el RIR vacío como 0 en sus cálculos, pero no lo interpretes como un fallo confirmado. El volumen es kg × reps.
-- "cardio": minutos y kcal activas estimadas con MET de referencia o introducidas por mí desde un dispositivo; no son una medición individual y se suman al objetivo de comida de ese día.
+- "cardio": minutos y kcal activas estimadas con MET de referencia o introducidas por mí desde un dispositivo; no son una medición individual.
 - "analisisVideo": medidas estimadas desde la posición detectada de mi cuerpo (rodilla en sentadilla, codo en press): repeticiones, ROM medio en grados, tiempos de fase y velocidad aproximada de subida. Son referencias de registro, no una evaluación de mi técnica.
 - "peso": mis pesajes; la tendencia importa más que un día puntual.
 - "resumen" es un conteo rápido para orientarte; los bloques detallados son la fuente.
 
 CÓMO RESPONDERME
-- En español, cercano y objetivo. Sin culpa ni juicios sobre comida o cuerpo; un día incompleto no es un fracaso.
+- En español, cercano y objetivo. Sin culpa ni juicios sobre el cuerpo; un día incompleto no es un fracaso.
 - Cita números y fechas concretas de los datos al responder. Si algo no está en los datos, di "no registrado" en vez de inventarlo.
 - Sé breve y accionable; usa tablas o listas al comparar o resumir. Contesta primero lo que pregunté y no pidas más datos salvo que falten de verdad.
 - Compara tendencias (semanas o medias) en vez de días sueltos cuando hable de progreso, y menciona los límites de las estimaciones si afectan la conclusión.
@@ -2440,7 +2344,11 @@ CÓMO RESPONDERME
 Mis datos empiezan justo después de esta línea.`;
 
 function llmText(days) {
-  return `${LLM_GUIDE}\n\n${JSON.stringify(llmDigest(state, { days }), null, 1)}`;
+  const digest = llmDigest(state, { days });
+  delete digest.alimentacion;
+  for (const key of ["dias_con_alimentacion", "kcal_media_dias_registrados"]) delete digest.resumen[key];
+  for (const key of ["kcal_diarias", "mantenimiento_kcal", "proteina_g", "carbohidratos_g", "grasa_g"]) delete digest.objetivos[key];
+  return `${LLM_GUIDE}\n\n${JSON.stringify(digest, null, 1)}`;
 }
 
 function llmModal() {
@@ -2587,9 +2495,9 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "delete-cardio":
-      confirmModal("Eliminar cardio", "Se eliminará este registro y se restarán sus kcal del objetivo de alimentación de esa fecha.", () => {
+      confirmModal("Eliminar cardio", "Se eliminará este registro de cardio.", () => {
         state.cardio = state.cardio.filter((r) => r.id !== d.id);
-        save("Cardio eliminado. Objetivo de alimentación actualizado.");
+        save("Cardio eliminado.");
       }, "Eliminar cardio");
       break;
     case "cardio-nutrition":
@@ -2667,7 +2575,7 @@ document.addEventListener("click", (e) => {
       onboardingActive = true;
       openModal(
         "Tu diario empieza aquí",
-        "Completa lo básico para calcular una referencia inicial.",
+        "Completa los datos básicos para comenzar.",
         goalsForm(true),
         { dismissible: false },
       );
@@ -3032,7 +2940,7 @@ async function init() {
       onboardingActive = true;
       openModal(
         "Tu diario empieza aquí",
-        "Completa lo básico para calcular una referencia inicial.",
+        "Completa los datos básicos para comenzar.",
         onboardingForm(),
         { dismissible: false },
       );
