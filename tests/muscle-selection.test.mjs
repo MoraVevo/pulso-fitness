@@ -109,3 +109,36 @@ test("el trapecio ascendente corresponde a la región inferior y conserva el avi
   assert.equal(lower.unspecified, 3);
   assert.equal(muscleInfo("Descending part of right trapezius", breakdown).region, "trap-upper");
 });
+
+
+test("las nuevas mallas usan el detalle anatómico correspondiente", () => {
+  const data = {
+    Cuello: { regions: { sternocleidomastoid: { direct: 2, indirect: 0 } } },
+    Espalda: { regions: { infraspinatus: { direct: 0, indirect: 3 } } },
+    Core: { regions: { obliques: { direct: 0, indirect: 2 } } },
+    Antebrazos: { regions: { "finger-flexors": { direct: 0, indirect: 4 }, "finger-extensors": { direct: 1, indirect: 0 }, "forearm-flexors": { direct: 2, indirect: 0 } } },
+  };
+  for (const [name, region, direct, indirect] of [
+    ["Left sternocleidomastoid", "sternocleidomastoid", 2, 0],
+    ["Left infraspinatus muscle", "infraspinatus", 0, 3],
+    ["Right external oblique", "obliques", 0, 2],
+    ["Left internal oblique", "obliques", 0, 2],
+    ["Left flexor digitorum profundus", "finger-flexors", 0, 4],
+    ["Right extensor digitorum", "finger-extensors", 1, 0],
+    ["Left flexor carpi radialis", "forearm-flexors", 2, 0],
+  ]) {
+    const info = muscleInfo(name, data);
+    assert.equal(info.region, region);
+    assert.equal(info.direct, direct);
+    assert.equal(info.indirect, indirect);
+  }
+});
+
+
+test("el modelo conecta serrato, tibial anterior y erectores lumbares", () => {
+  for (const [name, group, region] of [["Left serratus anterior", "Serrato", "serratus-anterior"], ["Right tibialis anterior", "Tibiales", "tibialis-anterior"], ["Left iliocostalis lumborum", "Espalda", "erectors"]]) {
+    const info = muscleInfo(name, { [group]: { regions: { [region]: { direct: 2, indirect: 0 } } } });
+    assert.equal(info.region, region);
+    assert.equal(info.direct, 2);
+  }
+});

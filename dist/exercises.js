@@ -12,6 +12,9 @@ export const muscleNames = [
   "Trapecios",
   "Antebrazos",
   "Aductores",
+  "Cuello",
+  "Serrato",
+  "Tibiales",
 ];
 
 export const canonicalMuscle = (name) =>
@@ -261,6 +264,21 @@ const rows = [
     [],
   ],
   ["wrist-curl", "Curl de muñeca", "Mancuernas", ["Antebrazos"], []],
+  ["neck-flexion", "Flexión de cuello acostado", "Peso corporal", ["Cuello"], []],
+  ["external-rotation", "Rotación externa de hombro en polea", "Polea", ["Espalda"], []],
+  ["finger-flexion", "Flexión de dedos con hand gripper", "Hand gripper", ["Antebrazos"], []],
+  ["finger-extension", "Extensión de dedos con banda", "Banda", ["Antebrazos"], []],
+  ["wrist-extension", "Extensión de muñeca con mancuerna", "Mancuernas", ["Antebrazos"], []],
+  ["cable-woodchop", "Rotación de tronco en polea", "Polea", ["Core"], []],
+  ["reverse-crunch", "Crunch inverso", "Peso corporal", ["Core"], []],
+  ["bicycle-crunch", "Crunch bicicleta", "Peso corporal", ["Core"], []],
+  ["sit-up", "Sit-up abdominal", "Peso corporal", ["Core"], []],
+  ["machine-crunch", "Crunch en máquina", "Máquina", ["Core"], []],
+  ["dead-bug", "Dead bug", "Peso corporal", ["Core"], []],
+  ["pallof-press", "Press Pallof en polea", "Polea", ["Core"], []],
+  ["back-extension", "Extensión lumbar en banco", "Peso corporal", ["Espalda"], ["Glúteos", "Isquiotibiales"]],
+  ["tibialis-raise", "Elevación de puntas de pie", "Peso corporal", ["Tibiales"], []],
+  ["scapular-pushup", "Flexión escapular (push-up plus)", "Peso corporal", ["Serrato"], []],
 ];
 
 export const exercises = rows.map(

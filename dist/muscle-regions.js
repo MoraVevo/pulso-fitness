@@ -4,7 +4,7 @@ import { exercises, exerciseMuscles } from "./exercises.js";
 // Reference: ACE exercise library; shoulder portions and back muscles are kept separate.
 export const muscleRegions = {
   Pecho: [["pec-clavicular", "Pectoral · porción clavicular"], ["pec-sternal", "Pectoral · porción esternocostal"]],
-  Espalda: [["lats", "Dorsales"], ["rhomboids", "Romboides"], ["erectors", "Erectores espinales · zona lumbar"]],
+  Espalda: [["lats", "Dorsales"], ["rhomboids", "Romboides"], ["erectors", "Erectores espinales · zona lumbar"], ["infraspinatus", "Infraespinoso"]],
   Deltoides: [["delt-front", "Deltoides anterior"], ["delt-side", "Deltoides lateral"], ["delt-rear", "Deltoides posterior"]],
   Tríceps: [["tri-long", "Cabeza larga"], ["tri-lateral", "Cabeza lateral"], ["tri-medial", "Cabeza medial"]],
   Bíceps: [["biceps", "Bíceps braquial"], ["brachialis", "Braquial"]],
@@ -14,8 +14,11 @@ export const muscleRegions = {
   Pantorrillas: [["gastrocnemius", "Gastrocnemio · gemelos"], ["soleus", "Sóleo"]],
   Core: [["abs", "Recto abdominal"], ["obliques", "Oblicuos"], ["transverse", "Transverso abdominal"]],
   Trapecios: [["trap-upper", "Trapecio superior"], ["trap-middle", "Trapecio medio"], ["trap-lower", "Trapecio inferior"]],
-  Antebrazos: [["forearm-flexors", "Flexores de muñeca"], ["forearm-extensors", "Extensores de muñeca"], ["brachioradialis", "Braquiorradial"]],
+  Antebrazos: [["forearm-flexors", "Flexores de muñeca"], ["forearm-extensors", "Extensores de muñeca"], ["brachioradialis", "Braquiorradial"], ["finger-flexors", "Flexores de los dedos"], ["finger-extensors", "Extensores de los dedos"]],
   Aductores: [["adductor-magnus", "Aductor mayor"], ["adductor-longus", "Aductor largo"], ["adductor-brevis", "Aductor corto"]],
+  Cuello: [["sternocleidomastoid", "Esternocleidomastoideo"]],
+  Serrato: [["serratus-anterior", "Serrato anterior"]],
+  Tibiales: [["tibialis-anterior", "Tibial anterior"]],
 };
 
 const ids = (group) => muscleRegions[group].map(([id]) => id);
@@ -37,19 +40,33 @@ assign("rear-delt reverse-pec-deck facepull row cable-row machine-row dumbbell-r
 assign("pulldown neutral-pulldown pullup chinup pullover", "Espalda", ["lats"]);
 assign("row", "Espalda", ["lats", "rhomboids"], ["erectors"]);
 assign("cable-row machine-row dumbbell-row chest-supported-row", "Espalda", ["lats", "rhomboids"]);
-assign("rear-delt reverse-pec-deck facepull", "Espalda", ["rhomboids"]);
+assign("rear-delt reverse-pec-deck facepull", "Espalda", ["rhomboids"], ["infraspinatus"]);
 assign("deadlift", "Espalda", ["erectors"]);
 assign("rdl dumbbell-rdl", "Espalda", ["erectors"]);
 assign("shrug", "Trapecios", ["trap-upper"]);
 assign("abduction", "Glúteos", ["glute-med", "glute-min"]);
 assign("seated-calf", "Pantorrillas", ["soleus"]);
-assign("hammer", "Antebrazos", ["brachioradialis"]);
-assign("wrist-curl", "Antebrazos", ["forearm-flexors"]);
+assign("hammer", "Antebrazos", ["brachioradialis"], ["finger-flexors"]);
+assign("wrist-curl", "Antebrazos", ["forearm-flexors"], ["finger-flexors"]);
 assign("extension", "Cuádriceps", ids("Cuádriceps"));
 // sEMG registra el recto femoral en prensa y zancadas; la clasificación
 // de la serie es una convención de registro, no una medida de estímulo.
 assign("squat front-squat goblet-squat hack-squat legpress lunge bulgarian step-up", "Cuádriceps", ids("Cuádriceps"));
+assign("reverse-crunch bicycle-crunch sit-up machine-crunch", "Core", ["abs"], ["obliques"]);
+assign("dead-bug pallof-press", "Core", ["abs", "obliques"], ["transverse"]);
+assign("back-extension", "Espalda", ["erectors"]);
+assign("back-extension", "Glúteos", ["glute-max"]);
+assign("back-extension", "Isquiotibiales", ids("Isquiotibiales"));
+assign("tibialis-raise", "Tibiales", ["tibialis-anterior"]);
+assign("scapular-pushup", "Serrato", ["serratus-anterior"]);
+assign("neck-flexion", "Cuello", ["sternocleidomastoid"]);
+assign("external-rotation", "Espalda", ["infraspinatus"]);
+assign("finger-flexion", "Antebrazos", ["finger-flexors"]);
+assign("finger-extension", "Antebrazos", ["finger-extensors"]);
+assign("wrist-extension", "Antebrazos", ["forearm-extensors"], ["finger-extensors"]);
+assign("cable-woodchop", "Core", ["obliques"], ["abs", "transverse"]);
 assign("ab-wheel", "Core", ["abs"], ["obliques", "transverse"]);
+assign("crunch cablecrunch leg-raise", "Core", ["abs"], ["obliques"]);
 
 const general = {
   Pecho: ids("Pecho"), Tríceps: ids("Tríceps"), Bíceps: ids("Bíceps"),

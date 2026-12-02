@@ -119,3 +119,29 @@ test("copias antiguas y nuevas se importan, y se rechazan regiones inválidas o 
     assert.equal(validState(state), false, JSON.stringify(invalid));
   }
 });
+
+
+test("las asignaciones nuevas conservan el detalle y los ajustes explícitos", () => {
+  const ex = (id) => exercises.find((item) => item.id === id);
+  assert.ok(exerciseRegions(ex("reverse-pec-deck")).Espalda.indirect.includes("infraspinatus"));
+  assert.ok(exerciseRegions(ex("crunch")).Core.indirect.includes("obliques"));
+  assert.ok(exerciseRegions(ex("wrist-curl")).Antebrazos.indirect.includes("finger-flexors"));
+  const saved = { Core: { direct: ["abs"], indirect: [] } };
+  assert.deepEqual(exerciseRegions({ ...ex("crunch"), muscleRegions: saved }).Core, saved.Core);
+});
+
+
+test("los ejercicios nuevos registran sus músculos y respetan el conteo de series", () => {
+  for (const [id, group, region] of [["neck-flexion", "Cuello", "sternocleidomastoid"], ["external-rotation", "Espalda", "infraspinatus"], ["finger-flexion", "Antebrazos", "finger-flexors"], ["finger-extension", "Antebrazos", "finger-extensors"], ["wrist-extension", "Antebrazos", "forearm-extensors"], ["cable-woodchop", "Core", "obliques"]]) {
+    const result = trainingStats([session(id, 2)], "2026-10-22");
+    assert.equal(result.muscleBreakdown[group].regions[region].direct, 2, id);
+  }
+});
+
+
+test("los ejercicios abdominales y músculos añadidos cuentan sus series por región", () => {
+  for (const [id, group, region] of [["reverse-crunch", "Core", "abs"], ["bicycle-crunch", "Core", "abs"], ["dead-bug", "Core", "obliques"], ["pallof-press", "Core", "obliques"], ["back-extension", "Espalda", "erectors"], ["tibialis-raise", "Tibiales", "tibialis-anterior"], ["scapular-pushup", "Serrato", "serratus-anterior"]]) {
+    const result = trainingStats([session(id, 2)], "2026-10-22");
+    assert.equal(result.muscleBreakdown[group].regions[region].direct, 2, id);
+  }
+});

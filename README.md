@@ -19,7 +19,7 @@ npm run check
 
 ## Incluido
 
-- 68 ejercicios agrupados en empuje, jale, pierna y core, con búsqueda por nombre, equipo, músculo y patrón. Los personalizados también pueden elegir su grupo.
+- 83 ejercicios agrupados en empuje, jale, pierna y core, con búsqueda por nombre, equipo, músculo y patrón. Los personalizados también pueden elegir su grupo.
 - Ilustraciones SVG originales por movimiento, con 20 dibujos individuales de jale: figuras humanas con volumen, posturas, agarres y equipos diferenciados en el selector, las rutinas y las sesiones.
 - Cuatro plantillas y rutinas propias guardadas: crear, editar, ordenar ejercicios, definir series/repeticiones/RIR y reutilizar. También se puede guardar una sesión como rutina; cada sesión nueva reinicia las casillas de series completadas.
 - Series, carga, repeticiones, RIR, sensación, historial y progreso por ejercicio.
@@ -119,3 +119,5 @@ El texto no se envía a ningún servicio automáticamente: sale del dispositivo 
 La tipografía se sirve desde Google Fonts, con fuentes de sistema como alternativa. Los registros no se envían a Google ni al servidor de alojamiento.
 
 El color del modelo 3D representa la suma semanal de participaciones directas e indirectas por región, de azul (0) a rojo (12 o más); es una escala visual, no una medida de estímulo ni una meta. Las asignaciones explícitas guardadas se respetan; los cambios del catálogo se aplican a ejercicios nuevos y registros sin detalle guardado.
+
+El modelo incluye infraespinoso, oblicuos y regiones de flexores y extensores del antebrazo y de los dedos. Algunas asignaciones indirectas son aproximaciones dependientes de la técnica; el catálogo incluye ejercicios específicos para los dedos, el cuello, el hombro y los oblicuos. El grupo Cuello incluye el esternocleidomastoideo y la flexión de cuello. Las asignaciones anatómicas guardadas no se modifican automáticamente.

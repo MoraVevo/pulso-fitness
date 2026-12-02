@@ -1,3 +1,4 @@
+import { accessoryIllustration } from "./accessory-illustrations.js";
 import { exercises, exerciseMuscles } from "./exercises.js";
 import { pullIllustration } from "./pull-illustrations.js";
 import { pushIllustration } from "./push-illustrations.js";
@@ -51,6 +52,20 @@ const patterns = [
     "curl barbell-curl hammer preacher-curl cable-curl",
   ],
   ["wrist", "pull", "Flexión de muñeca", "wrist-curl"],
+  ["neck-flexion", "core", "Flexión de cuello", "neck-flexion"],
+  ["external-rotation", "pull", "Rotación externa", "external-rotation"],
+  ["finger-flexion", "pull", "Agarre", "finger-flexion"],
+  ["finger-extension", "pull", "Extensión de dedos", "finger-extension"],
+  ["wrist-extension", "pull", "Extensión de muñeca", "wrist-extension"],
+  ["woodchop", "core", "Rotación del tronco", "cable-woodchop"],
+  ["reverse-crunch", "core", "Flexión abdominal inversa", "reverse-crunch"],
+  ["bicycle-crunch", "core", "Flexión abdominal alterna", "bicycle-crunch"],
+  ["sit-up", "core", "Flexión del tronco", "sit-up machine-crunch"],
+  ["dead-bug", "core", "Estabilidad abdominal", "dead-bug"],
+  ["pallof", "core", "Antirrotación", "pallof-press"],
+  ["back-extension", "pull", "Extensión lumbar", "back-extension"],
+  ["tibialis-raise", "legs", "Dorsiflexión", "tibialis-raise"],
+  ["scapular-pushup", "push", "Protracción escapular", "scapular-pushup"],
   ["squat", "legs", "Sentadilla", "squat front-squat goblet-squat hack-squat"],
   ["legpress", "legs", "Prensa", "legpress"],
   ["extension", "legs", "Extensión de rodilla", "extension"],
@@ -76,7 +91,7 @@ export function exerciseMovement(ex) {
   if (defined) return defined;
   const muscle = exerciseMuscles(ex).primary[0];
   const inferred =
-    muscle === "Core"
+    ["Core", "Cuello"].includes(muscle)
       ? "core"
       : [
             "Cuádriceps",
@@ -84,6 +99,7 @@ export function exerciseMovement(ex) {
             "Glúteos",
             "Pantorrillas",
             "Aductores",
+            "Tibiales",
           ].includes(muscle)
         ? "legs"
         : ["Espalda", "Bíceps", "Trapecios", "Antebrazos"].includes(muscle)
@@ -240,7 +256,7 @@ const poses = {
 export function exerciseSvg(ex) {
   const { pattern, group } = exerciseMovement(ex);
   const id = ex.exerciseId || ex.id;
-  const figure =
+  const figure = accessoryIllustration(id) || (
     group === "pull"
       ? pullIllustration(id, pattern)
       : group === "push"
@@ -249,7 +265,7 @@ export function exerciseSvg(ex) {
           ? legsIllustration(id)
           : group === "core"
             ? coreIllustration(id)
-            : "";
+            : "");
   if (figure) {
     return `<svg class="exercise-art exercise-art-detailed group-${group}" data-illustration="${pattern}" viewBox="0 0 240 180" fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${figure}</svg>`;
   }

@@ -2,6 +2,51 @@ import * as THREE from "./vendor/three/three.module.js";
 import { GLTFLoader } from "./vendor/three/GLTFLoader.js";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { muscleInfo, weeklyMuscleIntensity } from "./muscle-selection.js";
+import { exercisesForMuscleRegion } from "./muscle-exercises.js";
+import { exerciseSvg } from "./exercise-visuals.js";
+import { exerciseVideos } from "./exercise-videos.js";
+
+const html = (value) => String(value ?? "").replace(/[&<>\"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
+
+function showExercises(info, onBack) {
+  const matches = exercisesForMuscleRegion(info.group, info.region);
+  const dialog = document.createElement("dialog");
+  dialog.className = "muscle-exercise-dialog";
+  dialog.setAttribute("aria-labelledby", "muscle-exercise-title");
+  const panel = document.createElement("section");
+  panel.className = "muscle-exercise-panel";
+  const cards = matches.map(({ exercise, role }) => {
+    const candidateVideoId = exerciseVideos[exercise.id];
+    const videoId = typeof candidateVideoId === "string" && /^[A-Za-z0-9_-]{11}$/.test(candidateVideoId)
+      ? candidateVideoId
+      : undefined;
+    const art = exerciseSvg(exercise);
+    const media = videoId
+      ? `<div class="muscle-exercise-media"><img class="muscle-exercise-thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg" alt="Miniatura del video: ${html(exercise.name)}" loading="lazy"><div class="muscle-exercise-art" hidden>${art}</div></div>`
+      : `<div class="muscle-exercise-media"><div class="muscle-exercise-art">${art}</div></div>`;
+    const link = videoId
+      ? `<a class="btn small muscle-video-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}" target="_blank" rel="noopener noreferrer" aria-label="Ver video de ${html(exercise.name)} en YouTube">Ver video en YouTube <span aria-hidden="true">↗</span></a>`
+      : `<span class="muscle-video-missing">Video por verificar</span>`;
+    return `<article class="muscle-exercise-card">${media}<div class="muscle-exercise-copy"><span class="muscle-exercise-role ${role}">${role === "direct" ? "Directo" : "Indirecto"}</span><h3>${html(exercise.name)}</h3><p>${html(exercise.equipment)}</p>${link}</div></article>`;
+  }).join("");
+  panel.innerHTML = `<div class="muscle-exercise-header"><button type="button" class="btn small" data-muscle-exercises-back>Volver al modelo</button><h2 id="muscle-exercise-title" tabindex="-1">Ejercicios para ${html(info.label)}</h2></div>${matches.length ? `<div class="muscle-exercise-list">${cards}</div>` : '<div class="muscle-exercise-empty"><strong>Este músculo no tiene ejercicios en el catálogo.</strong><p>Prueba con otra región del modelo.</p></div>'}`;
+  dialog.append(panel);
+  document.body.append(dialog);
+  dialog.showModal();
+  const close = () => {
+    dialog.remove();
+    onBack();
+  };
+  panel.querySelector("[data-muscle-exercises-back]").addEventListener("click", () => {
+    dialog.close();
+  });
+  dialog.addEventListener("close", close, { once: true });
+  panel.querySelectorAll(".muscle-exercise-thumb").forEach((image) => image.addEventListener("error", () => {
+    image.hidden = true;
+    image.nextElementSibling.hidden = false;
+  }, { once: true }));
+  panel.querySelector("h2").focus();
+}
 
 export async function showMuscleModel(container, breakdown) {
   const status = container.querySelector(".muscle-model-status");
@@ -106,8 +151,11 @@ export async function showMuscleModel(container, breakdown) {
       button.type = "button";
       button.className = "btn small";
       button.textContent = "Ver ejercicios";
-      button.disabled = true;
-      button.title = "Próximamente";
+      button.setAttribute("aria-label", `Ver ejercicios para ${info.label}`);
+      button.addEventListener("click", () => {
+        card.hidden = true;
+        showExercises(info, () => { card.hidden = false; button.focus(); });
+      });
       card.append(button);
       card.hidden = false;
       draw();

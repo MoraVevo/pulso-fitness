@@ -203,7 +203,10 @@ const starterLoadsKg = {
   "preacher-curl": 8, "cable-curl": 7, triceps: 7, overhead: 5,
   skullcrusher: 8, "close-grip-press": 15, crunch: 0, cablecrunch: 10,
   "leg-raise": 0, "ab-wheel": 0, calf: 10, "seated-calf": 10,
-  "wrist-curl": 3,
+  "wrist-curl": 3, "neck-flexion": 0, "external-rotation": 1,
+  "finger-flexion": 0, "finger-extension": 0, "wrist-extension": 2, "cable-woodchop": 3,
+  "reverse-crunch": 0, "bicycle-crunch": 0, "sit-up": 0, "machine-crunch": 5,
+  "dead-bug": 0, "pallof-press": 3, "back-extension": 0, "tibialis-raise": 0, "scapular-pushup": 0,
 };
 
 export function exerciseLoadSuggestion(sessions, exerciseId, date, equipment = "") {

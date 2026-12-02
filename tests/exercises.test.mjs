@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { exercises } from "../dist/exercises.js";
+import { exerciseVideos } from "../dist/exercise-videos.js";
 import {
   exerciseMovement,
   exerciseSvg,
@@ -20,7 +21,7 @@ test("el catálogo completo tiene patrón explícito y una ilustración de movim
     assert.ok(!svg.includes("<script"));
     illustrations.add(movement.pattern);
   }
-  assert.equal(illustrations.size, 34);
+  assert.equal(illustrations.size, 48);
   for (const [id, group] of [
     ["bench", "push"],
     ["pushup", "push"],
@@ -70,4 +71,9 @@ test("usar una rutina reinicia series completadas sin alterar objetivos ni regis
   assert.deepEqual(source[0].primaryMuscles, ["Pecho"]);
   assert.equal(source[0].sets[0].done, true);
   assert.equal(routinePlan([{ ...source[0], sets: [] }])[0].sets.length, 1);
+});
+
+test("cada ejercicio del catálogo tiene una demostración en YouTube", () => {
+  assert.deepEqual(Object.keys(exerciseVideos).sort(), exercises.map(({ id }) => id).sort());
+  for (const { id } of exercises) assert.match(exerciseVideos[id], /^[a-zA-Z0-9_-]{11}$/, id);
 });
