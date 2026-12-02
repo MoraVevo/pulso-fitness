@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { muscleInfo } from "../dist/muscle-selection.js";
+
+const breakdown = {
+  Pecho: { regions: { "pec-clavicular": { direct: 3, indirect: 1 } }, unspecified: { total: 0 } },
+  Bíceps: {
+    regions: { biceps: { direct: 4, indirect: 2 }, brachialis: { direct: 2, indirect: 1 } },
+    unspecified: { total: 0 },
+  },
+  Cuádriceps: { regions: { "vastus-lateral": { direct: 2, indirect: 0 } }, unspecified: { total: 0 } },
+};
+
+test("las regiones explícitas conservan las series directas e indirectas", () => {
+  const chest = muscleInfo("Clavicular part of left pectoralis major", breakdown);
+  assert.equal(chest.label, "Pectoral mayor · porción clavicular");
+  assert.equal(chest.group, "Pecho");
+  assert.equal(chest.region, "pec-clavicular");
+  assert.equal(chest.direct, 3);
+  assert.equal(chest.indirect, 1);
+  assert.equal(chest.dataState, "recorded");
+
+  const brachialis = muscleInfo("Left brachialis", breakdown);
+  assert.equal(brachialis.label, "Braquial");
+  assert.equal(brachialis.direct, 2);
+  assert.equal(brachialis.indirect, 1);
+  assert.equal(muscleInfo("Left vastus lateralis", breakdown).indirect, 0);
+});
+
+test("las cabezas con una sola región declaran que el conteo es compartido", () => {
+  for (const name of ["Long head of left biceps brachii", "Short head of right biceps brachii"]) {
+    const info = muscleInfo(name, breakdown);
+    assert.equal(info.direct, 4);
+    assert.equal(info.indirect, 2);
+    assert.match(info.shared, /no|conjunto|cabezas/i);
+  }
+});
+
+test("no sustituye una subregión sin datos por el total del grupo", () => {
+  const result = muscleInfo("Left brachialis", {
+    Bíceps: { direct: 12, indirect: 7, regions: {}, unspecified: { total: 3 } },
+  });
+  assert.equal(result.direct, 0);
+  assert.equal(result.indirect, 0);
+  assert.equal(result.dataState, "unspecified");
+  assert.equal(result.region, "brachialis");
+
+  assert.equal(muscleInfo("Left brachialis", {
+    Bíceps: { regions: {}, unspecified: { total: 0 } },
+  }).dataState, "zero");
+  assert.equal(muscleInfo("Left brachialis", {}).dataState, "no-records");
+});
+
+test("las piezas sin correspondencia tienen nombre español y no muestran volumen inventado", () => {
+  const pectoralisMinor = muscleInfo("Left pectoralis minor", breakdown);
+  assert.equal(pectoralisMinor.label, "Pectoral menor");
+  assert.equal(pectoralisMinor.region, null);
+  assert.equal(pectoralisMinor.dataState, "unmapped");
+  assert.equal(pectoralisMinor.direct, 0);
+
+  const tendon = muscleInfo("Left calcaneal tendon", breakdown);
+  assert.equal(tendon.label, "Tendón calcáneo");
+  assert.equal(tendon.isMuscle, false);
+  assert.equal(tendon.dataState, "unmapped");
+});
+
+test("las 362 mallas del modelo tienen nombre traducido", () => {
+  const binary = readFileSync(new URL("../dist/anatomy/muscles.glb", import.meta.url));
+  assert.equal(binary.toString("ascii", 0, 4), "glTF");
+  const jsonLength = binary.readUInt32LE(12);
+  const gltf = JSON.parse(binary.subarray(20, 20 + jsonLength).toString());
+  const meshNames = gltf.nodes
+    .filter((node) => node.mesh !== undefined)
+    .map((node) => node.extras?.name || node.name)
+    .filter(Boolean);
+  assert.equal(meshNames.length, 362);
+  for (const name of meshNames) {
+    const info = muscleInfo(name, {});
+    assert.ok(info.label && !info.label.includes("sin nombre traducido"), name);
+    assert.ok(!/\b(left|right)\b/i.test(info.label), name);
+  }
+});
+
+test("el trapecio ascendente corresponde a la región inferior y conserva el aviso de series sin detalle", () => {
+  const breakdown = { Trapecios: { regions: { "trap-lower": { direct: 2, indirect: 1 } }, unspecified: { total: 3 } } };
+  const lower = muscleInfo("Ascending part of left trapezius", breakdown);
+  assert.equal(lower.region, "trap-lower");
+  assert.equal(lower.direct, 2);
+  assert.equal(lower.unspecified, 3);
+  assert.equal(muscleInfo("Descending part of right trapezius", breakdown).region, "trap-upper");
+});

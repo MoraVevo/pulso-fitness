@@ -10,6 +10,15 @@ const session = (id, count, extra = {}, date = "2026-10-22") => ({
     muscle: "Deltoides", sets: Array.from({ length: count }, () => ({ kg: 10, reps: 10, rir: 2, done: true })), ...extra }],
 });
 
+test("prensa y zancadas incluyen recto femoral sin modificar registros personalizados", () => {
+  for (const id of ["legpress", "lunge", "bulgarian"]) {
+    const entry = exercises.find((exercise) => exercise.id === id);
+    assert.ok(exerciseRegions(entry).Cuádriceps.direct.includes("rectus-femoris"));
+  }
+  const custom = { Cuádriceps: { direct: ["vastus-lateral"], indirect: [] } };
+  assert.deepEqual(exerciseRegions({ exerciseId: "legpress", muscleRegions: custom }).Cuádriceps, custom.Cuádriceps);
+});
+
 test("20 participaciones de hombro distinguen las seis series directas y cada porción", () => {
   const stats = trainingStats([session("bench", 10), session("row", 4), session("lateral", 3), session("reverse-pec-deck", 3)], "2026-10-22");
   const row = stats.muscleBreakdown.Deltoides;
@@ -33,7 +42,7 @@ test("varios músculos y roles dentro de un grupo no duplican el grupo ni la ses
   assert.equal(back.regions.lats.direct, 4);
   assert.equal(back.regions.rhomboids.direct, 4);
   assert.equal(back.regions.erectors.indirect, 4);
-  assert.equal(stats.muscleBreakdown.Deltoides.regions["delt-side"].indirect, 2);
+  assert.equal(stats.muscleBreakdown.Deltoides.regions["delt-side"].direct, 2);
   assert.equal(stats.muscleBreakdown.Deltoides.regions["delt-front"].direct, 2);
 });
 

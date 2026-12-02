@@ -29,8 +29,8 @@ function assign(exerciseIds, group, direct, indirect = []) {
   }
 }
 
-assign("bench machine-press dumbbell-press incline incline-barbell incline-machine smith-press decline-press pushup incline-pushup fly cable-fly dips close-grip-press", "Deltoides", ["delt-front"]);
-assign("ohp dumbbell-ohp machine-ohp", "Deltoides", ["delt-front"], ["delt-side"]);
+assign("bench machine-press dumbbell-press incline incline-barbell incline-machine smith-press decline-press pushup incline-pushup fly pec-deck cable-fly dips close-grip-press", "Deltoides", ["delt-front"]);
+assign("ohp dumbbell-ohp machine-ohp", "Deltoides", ["delt-front", "delt-side"]);
 assign("lateral cable-lateral", "Deltoides", ["delt-side"]);
 assign("rear-delt reverse-pec-deck facepull row cable-row machine-row dumbbell-row chest-supported-row", "Deltoides", ["delt-rear"]);
 assign("pulldown neutral-pulldown pullup chinup pullover", "Espalda", ["lats"]);
@@ -38,12 +38,16 @@ assign("row", "Espalda", ["lats", "rhomboids"], ["erectors"]);
 assign("cable-row machine-row dumbbell-row chest-supported-row", "Espalda", ["lats", "rhomboids"]);
 assign("rear-delt reverse-pec-deck facepull", "Espalda", ["rhomboids"]);
 assign("deadlift", "Espalda", ["erectors"]);
+assign("rdl dumbbell-rdl", "Espalda", ["erectors"]);
 assign("shrug", "Trapecios", ["trap-upper"]);
 assign("abduction", "Glúteos", ["glute-med", "glute-min"]);
 assign("seated-calf", "Pantorrillas", ["soleus"]);
 assign("hammer", "Antebrazos", ["brachioradialis"]);
 assign("wrist-curl", "Antebrazos", ["forearm-flexors"]);
 assign("extension", "Cuádriceps", ids("Cuádriceps"));
+// sEMG registra el recto femoral en prensa y zancadas; la clasificación
+// de la serie es una convención de registro, no una medida de estímulo.
+assign("squat front-squat goblet-squat hack-squat legpress lunge bulgarian step-up", "Cuádriceps", ids("Cuádriceps"));
 assign("ab-wheel", "Core", ["abs"], ["obliques", "transverse"]);
 
 const general = {

@@ -567,7 +567,7 @@ function trainingPage() {
     tab === "volume"
       ? patternOverview() + muscleOverview()
       : tab === "session"
-        ? `<div class="grid-2 workout-grid"><article class="card">${session ? sessionEditor(session) : empty("Tu próxima sesión empieza aquí.", "", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleVolumeCard()}</div></div>`
+        ? `<div class="grid-2 workout-grid"><article class="card">${session ? sessionEditor(session) : empty("Tu próxima sesión empieza aquí.", "", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleModelCard()}</div></div>`
         : tab === "routines"
           ? routinesPage()
           : historyPage()
@@ -1294,6 +1294,9 @@ function recentExerciseUnit(id, date) {
   }
   return "kg";
 }
+function muscleModelCard() {
+  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · pellizca para acercar</p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><p class="source-note">BodyParts3D · Z-Anatomy · Écorché · adaptado por Pulso · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p></article>`;
+}
 function muscleVolumeCard() {
   const stats = currentTrainingStats();
   const max = Math.max(
@@ -1677,6 +1680,15 @@ function goalsPage() {
   return `${heading("Un plan que se adapta a ti.", "Define tus metas y ajústalas cuando lo necesites.", "", "MIS OBJETIVOS")}<article class="card settings-panel">${goalsForm()}</article><article class="card settings-panel spacer-top"><div class="section-heading"><div><h2>Tus datos, contigo</h2><p>Se guardan en este navegador. Exporta una copia para moverlos a otro dispositivo.</p></div>${icon("lock")}</div><div class="settings-actions">${button("Exportar copia", "export", "download", "")}${button("Importar copia", "import", "upload", "")}${!state.demo ? button("Explorar demo", "load-demo", "spark", "") : ""}</div><p class="source-note">La copia incluye tus objetivos y todos los registros. Importar sustituye los datos actuales después de mostrarte el resumen.</p><input id="import-file" type="file" accept="application/json,.json" class="hide"></article><article class="card settings-panel spacer-top"><div class="section-heading"><div><h2>Consulta tus datos con una IA</h2><p>Un texto con tus registros y un preset de instrucciones, listo para pegar en ChatGPT, Claude o Gemini.</p></div>${icon("spark")}</div><div class="settings-actions">${button("Generar texto para una IA", "llm-export", "spark", "")}</div><p class="source-note">Los datos salen del dispositivo solo al pegarlos en el chat que elijas. No se envía nada automáticamente.</p></article>`;
 }
 function bindPage() {
+  const modelContainer = $("#muscle-model");
+  if (modelContainer) {
+    import("./muscle-viewer.js").then(({ showMuscleModel }) => {
+      if (modelContainer.isConnected) showMuscleModel(modelContainer, trainingStats(state.sessions, selectedDate, "week").muscleBreakdown);
+    }).catch(() => {
+      if (modelContainer.isConnected) modelContainer.textContent = "No se pudo cargar el visor muscular.";
+    });
+  }
+
   $("#selected-date")?.addEventListener("change", (e) => {
     if (!e.target.value || e.target.value > today()) return;
     selectedDate = e.target.value;

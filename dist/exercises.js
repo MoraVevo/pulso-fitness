@@ -84,7 +84,7 @@ const rows = [
     ["Deltoides", "Tríceps"],
   ],
   ["fly", "Aperturas con mancuernas", "Mancuernas", ["Pecho"], ["Deltoides"]],
-  ["pec-deck", "Aperturas en máquina (pec deck)", "Máquina", ["Pecho"], []],
+  ["pec-deck", "Aperturas en máquina (pec deck)", "Máquina", ["Pecho"], ["Deltoides"]],
   ["cable-fly", "Aperturas en polea", "Polea", ["Pecho"], ["Deltoides"]],
   [
     "dips",
@@ -126,7 +126,7 @@ const rows = [
   ],
   ["pullup", "Dominadas", "Peso corporal", ["Espalda"], ["Bíceps"]],
   ["chinup", "Dominadas supinas", "Peso corporal", ["Espalda"], ["Bíceps"]],
-  ["pullover", "Pullover en polea", "Polea", ["Espalda"], []],
+  ["pullover", "Pullover en polea", "Polea", ["Espalda"], ["Pecho"]],
   ["squat", "Sentadilla con barra", "Barra", ["Cuádriceps", "Glúteos"], []],
   ["front-squat", "Sentadilla frontal", "Barra", ["Cuádriceps"], ["Glúteos"]],
   [
@@ -154,13 +154,13 @@ const rows = [
     ["Cuádriceps", "Glúteos"],
     [],
   ],
-  ["rdl", "Peso muerto rumano", "Barra", ["Isquiotibiales", "Glúteos"], []],
+  ["rdl", "Peso muerto rumano", "Barra", ["Isquiotibiales", "Glúteos"], ["Espalda"]],
   [
     "dumbbell-rdl",
     "Peso muerto rumano con mancuernas",
     "Mancuernas",
     ["Isquiotibiales", "Glúteos"],
-    [],
+    ["Espalda"],
   ],
   ["legcurl", "Curl femoral tumbado", "Máquina", ["Isquiotibiales"], []],
   ["seated-legcurl", "Curl femoral sentado", "Máquina", ["Isquiotibiales"], []],
