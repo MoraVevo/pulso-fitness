@@ -10,13 +10,13 @@ El detalle por región solo existe para los músculos listados. Donde no hay det
 
 | Ejercicio | Directo (1) | Indirecto (0) |
 | --- | --- | --- |
-| Press de banca | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
+| Press de banca | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior, Deltoides lateral; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Press de pecho en máquina | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
-| Press de banca con mancuernas | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
+| Press de banca con mancuernas | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior, Deltoides lateral; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Press inclinado con mancuernas | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Press inclinado con barra | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Press inclinado en máquina | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
-| Press de banca en Smith | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
+| Press de banca en Smith | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior, Deltoides lateral; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Press declinado | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Flexiones (push ups) | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Flexiones inclinadas | Pecho: Pectoral · porción clavicular, Pectoral · porción esternocostal | Deltoides: Deltoides anterior; Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
@@ -56,8 +56,8 @@ El detalle por región solo existe para los músculos listados. Donde no hay det
 | Press militar | Deltoides: Deltoides anterior, Deltoides lateral | Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Press de hombros con mancuernas | Deltoides: Deltoides anterior, Deltoides lateral | Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
 | Press de hombros en máquina | Deltoides: Deltoides anterior, Deltoides lateral | Tríceps: Cabeza larga, Cabeza lateral, Cabeza medial |
-| Elevaciones laterales | Deltoides: Deltoides lateral | — |
-| Elevaciones laterales en polea | Deltoides: Deltoides lateral | — |
+| Elevaciones laterales | Deltoides: Deltoides lateral, Deltoides anterior | Deltoides: Deltoides posterior |
+| Elevaciones laterales en polea | Deltoides: Deltoides lateral, Deltoides anterior | Deltoides: Deltoides posterior |
 | Pájaros para deltoides posterior | Deltoides: Deltoides posterior | Espalda: Romboides |
 | Aperturas inversas en máquina | Deltoides: Deltoides posterior | Espalda: Romboides |
 | Face pull | Deltoides: Deltoides posterior | Espalda: Romboides |
@@ -81,6 +81,7 @@ El detalle por región solo existe para los músculos listados. Donde no hay det
 
 ## Estudios y alcance
 
+- Elevaciones laterales y press de banca en 13 hombres entrenados: se midieron las tres porciones del deltoides; en banca la actividad lateral fue baja. Clasificarla como indirecta y extrapolar a variantes son decisiones de registro, no prueba de hipertrofia. [Campos et al., 2020](https://pubmed.ncbi.nlm.nih.gov/33312291/).
 - Press de banca con barra a distintos ángulos, 30 adultos entrenados: se registraron porciones del pectoral mayor, deltoides anterior y cabeza medial del tríceps. Las respuestas variaron según la inclinación. [Rodríguez-Ridao et al., 2020](https://pubmed.ncbi.nlm.nih.gov/33049982/).
 - Prensa de piernas, 10 hombres entrenados: se midieron recto femoral, vasto lateral y vasto medial. No se midió el vasto intermedio. [Jenkins et al., 2017](https://pubmed.ncbi.nlm.nih.gov/27935085/).
 - Zancada y sentadilla en 12 mujeres activas: se registró actividad en recto femoral, vasto lateral y vasto medial, entre otros músculos. [Estudio de EMG en ejercicios de rehabilitación, 2018](https://pubmed.ncbi.nlm.nih.gov/29706723/).

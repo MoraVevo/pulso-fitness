@@ -27,9 +27,11 @@ test("20 participaciones de hombro distinguen las seis series directas y cada po
   assert.equal(row.direct, 6);
   assert.equal(row.indirect, 14);
   assert.equal(row.regions["delt-front"].indirect, 10);
+  assert.equal(row.regions["delt-front"].direct, 3);
+  assert.equal(row.regions["delt-side"].indirect, 10);
   assert.equal(row.regions["delt-side"].direct, 3);
   assert.equal(row.regions["delt-rear"].direct, 3);
-  assert.equal(row.regions["delt-rear"].indirect, 4);
+  assert.equal(row.regions["delt-rear"].indirect, 7);
   assert.equal(row.unspecified.total, 0);
 });
 
@@ -82,7 +84,7 @@ test("los personalizados y asignaciones vacías conservan el volumen sin inventa
 
 test("los roles históricos editados prevalecen sobre el catálogo al recuperar detalle", () => {
   const details = exerciseRegions({ exerciseId: "bench", primaryMuscles: ["Tríceps"], secondaryMuscles: ["Hombros"] });
-  assert.deepEqual(details.Deltoides, { direct: [], indirect: ["delt-front"] });
+  assert.deepEqual(details.Deltoides, { direct: [], indirect: ["delt-front", "delt-side"] });
   assert.equal(details.Pecho, undefined);
   assert.ok(details.Tríceps.direct.length > 0);
 });

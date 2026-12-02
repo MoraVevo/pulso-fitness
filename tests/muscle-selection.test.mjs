@@ -13,9 +13,9 @@ const breakdown = {
   Cuádriceps: { regions: { "vastus-lateral": { direct: 2, indirect: 0 } }, unspecified: { total: 0 } },
 };
 
-test("la escala suma series directas e indirectas y se limita a 25", () => {
+test("la escala suma series directas e indirectas y se limita a 12", () => {
   const info = muscleInfo("Clavicular part of left pectoralis major", breakdown);
-  assert.equal(weeklyMuscleIntensity(info), 4 / 25);
+  assert.equal(weeklyMuscleIntensity(info), 4 / 12);
   assert.equal(weeklyMuscleIntensity({ ...info, direct: 20, indirect: 5 }), 1);
   assert.equal(weeklyMuscleIntensity({ ...info, direct: 30, indirect: 8 }), 1);
   assert.equal(weeklyMuscleIntensity({ ...info, direct: 0, indirect: 0 }), 0);
@@ -27,7 +27,7 @@ test("el lunes empieza una semana sin las series del domingo", () => {
   const sessions = [{ date: "2026-11-29", finished: true, exercises: [{ exerciseId: "bench", sets: [{ kg: 50, reps: 8, done: true }] }] }];
   const sunday = trainingStats(sessions, "2026-11-29", "week").muscleBreakdown;
   const monday = trainingStats(sessions, "2026-11-30", "week").muscleBreakdown;
-  assert.equal(weeklyMuscleIntensity(muscleInfo("Clavicular part of left pectoralis major", sunday)), 1 / 25);
+  assert.equal(weeklyMuscleIntensity(muscleInfo("Clavicular part of left pectoralis major", sunday)), 1 / 12);
   assert.equal(weeklyMuscleIntensity(muscleInfo("Clavicular part of left pectoralis major", monday)), 0);
 });
 

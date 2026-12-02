@@ -273,5 +273,5 @@ export const translatedMuscleNameCount = labels.size;
 // null indica que no hay detalle suficiente para asignar una intensidad.
 export function weeklyMuscleIntensity(info) {
   if (!info.isMuscle || !info.region || info.dataState === "unspecified") return null;
-  return Math.min(1, Math.max(0, (info.direct + info.indirect) / 25));
+  return Math.min(1, Math.max(0, (info.direct + info.indirect) / 12));
 }

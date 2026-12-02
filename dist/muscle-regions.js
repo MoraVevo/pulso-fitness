@@ -30,8 +30,9 @@ function assign(exerciseIds, group, direct, indirect = []) {
 }
 
 assign("bench machine-press dumbbell-press incline incline-barbell incline-machine smith-press decline-press pushup incline-pushup fly pec-deck cable-fly dips close-grip-press", "Deltoides", ["delt-front"]);
+assign("bench dumbbell-press smith-press", "Deltoides", ["delt-front", "delt-side"]);
 assign("ohp dumbbell-ohp machine-ohp", "Deltoides", ["delt-front", "delt-side"]);
-assign("lateral cable-lateral", "Deltoides", ["delt-side"]);
+assign("lateral cable-lateral", "Deltoides", ["delt-side", "delt-front"], ["delt-rear"]);
 assign("rear-delt reverse-pec-deck facepull row cable-row machine-row dumbbell-row chest-supported-row", "Deltoides", ["delt-rear"]);
 assign("pulldown neutral-pulldown pullup chinup pullover", "Espalda", ["lats"]);
 assign("row", "Espalda", ["lats", "rhomboids"], ["erectors"]);

@@ -117,3 +117,5 @@ El texto no se envía a ningún servicio automáticamente: sale del dispositivo 
 - `.openai/hosting.json`: configuración conservada del alojamiento anterior en Sites; GitHub Pages publica `dist/` con su propio workflow.
 
 La tipografía se sirve desde Google Fonts, con fuentes de sistema como alternativa. Los registros no se envían a Google ni al servidor de alojamiento.
+
+El color del modelo 3D representa la suma semanal de participaciones directas e indirectas por región, de azul (0) a rojo (12 o más); es una escala visual, no una medida de estímulo ni una meta. Las asignaciones explícitas guardadas se respetan; los cambios del catálogo se aplican a ejercicios nuevos y registros sin detalle guardado.
