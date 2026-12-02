@@ -1,18 +1,18 @@
 ---
 name: pulso-visual-design
-description: Use when creating or changing Pulso screens, layout, controls, color, type, charts, or responsive styling. Follow the existing calm, botanical visual language in the app.
+description: Use when creating or changing Pulso screens, layout, controls, color, type, charts, or responsive styling. Follow the existing athletic visual language in the app.
 ---
 
 # Pulso visual language
 
-Pulso should look like a calm personal wellness journal: bright, approachable, and grounded in muted botanical colors. Training visuals may use stronger blue, while still feeling part of the same app. Avoid an aggressive bodybuilding aesthetic, clinical dashboards, decorative gradients, heavy shadows, and dense panels that compete with the user’s records.
+Pulso should look like a personal training journal: bright, approachable, and grounded in navy, athletic blue, and cool neutrals. Avoid an aggressive bodybuilding aesthetic, clinical dashboards, decorative gradients, heavy shadows, and dense panels that compete with the user’s records.
 
 ## Existing design tokens
 
 `dist/styles.css` is the source of truth. Reuse its custom properties and type before adding new values:
 
-- Background `--bg` `#f6f7f3`; surfaces `--paper` `#fff`; text `--ink` `#263b32`; secondary text `--muted` `#7b847e`; borders `--line` `#e8ece5`.
-- Forest primary `--green` `#315b46`, pale lime `--lime` `#deedb7`, soft sage `--soft` `#edf3e6`, restrained orange `--orange` `#df9b6c`, and blue `--blue` `#8da5b8`.
+- Background `--bg` `#f4f6fa`; surfaces `--paper` `#fff`; navy text `--ink` `#19253b`; secondary text `--muted` `#53627a`; borders `--line` `#dce3ef`.
+- Athletic blue `--accent` `#244bb8`, blue tint `--accent-tint` `#dbe5ff`, soft blue `--soft` `#eaf0ff`, restrained orange `--orange` `#df9b6c`, and secondary blue `--blue` `#8da5b8`.
 - Body text uses DM Sans and display headings use Manrope. Both load through the stylesheet with system fallback behavior.
 - Cards use the existing white surface, subtle border, generous internal spacing, and `--radius` of 20px. Preserve a clear hierarchy between page title, section title, short helper text, and data.
 

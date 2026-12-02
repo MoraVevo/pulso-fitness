@@ -331,7 +331,7 @@ function save(message) {
   if (message && ok) toast(message);
 }
 function empty(title, body, action = "", label = "", ico = "leaf") {
-  return `<div class="empty">${icon(ico)}<h3>${title}</h3><p>${body}</p>${action ? button(label, action, "plus", "small") : ""}</div>`;
+  return `<div class="empty">${icon(ico)}<h3>${title}</h3>${body ? `<p>${body}</p>` : ""}${action ? button(label, action, "plus", "small") : ""}</div>`;
 }
 function heading(
   title,
@@ -339,7 +339,7 @@ function heading(
   actions = "",
   eyebrow = "TU ESPACIO, TU RITMO",
 ) {
-  return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;
+  return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}</div><div class="heading-actions">${actions}</div></div>`;
 }
 function getSession() {
   return (
@@ -363,7 +363,7 @@ function render() {
       .map(navItem)
       .join(
         "",
-      )}</nav><div class="sidebar-bottom"><div class="side-note">${icon("leaf")}<strong>El progreso está en lo simple.</strong><p>Un registro a la vez. Construye hábitos que se queden contigo.</p><button class="text-btn" data-action="export">Guardar una copia ${icon("download")}</button></div><div class="profile"><div class="avatar">${esc((state.goals.name || "Tú").slice(0, 2).toUpperCase())}</div><div><strong>${esc(state.goals.name || "Tu espacio")}</strong><small>${state.demo ? "Vista de ejemplo" : "Mi diario personal"}</small></div>${iconButton("settings", "settings", "Configurar objetivos")}</div></div></aside><main class="main"><header class="topbar"><div class="mobile-brand"><img src="icon.svg" alt="">pulso.</div><div class="breadcrumb">Mi espacio <span>/</span> <strong>${pageNames[view]}</strong></div><div class="top-actions"><span class="status-chip"><i></i>${storageFailed ? "Guardado no disponible" : "Guardado en este dispositivo"}</span><div class="date-control">${icon("calendar")}<input id="selected-date" type="date" value="${selectedDate}" max="${today()}" aria-label="Fecha del diario"></div>${iconButton("download", "export", "Exportar copia de seguridad")}</div></header>${state.demo ? `<div class="demo-banner"><span>${icon("spark")} Estás explorando con datos de ejemplo.</span><button class="text-btn" data-action="start">Empezar mis registros ${icon("arrow")}</button></div>` : ""}${storageFailed ? '<div class="info-box">El almacenamiento no está disponible. Exporta una copia antes de cerrar.</div>' : ""}<div id="page">${{ home: homePage, nutrition: nutritionPage, training: trainingPage, progress: progressPage, library: libraryPage, goals: goalsPage }[view]()}</div><footer class="footer"><span>${icon("heart")} Hecho para avanzar a tu ritmo.</span><span>${icon("lock")} Tus registros se guardan en este navegador.</span></footer></main><nav class="mobile-nav" aria-label="Navegación móvil"><span class="nav-pill" aria-hidden="true"></span>${[
+      )}</nav><div class="sidebar-bottom"><div class="side-note">${icon("leaf")}<strong>El progreso está en lo simple.</strong><p>Un registro a la vez. Construye hábitos que se queden contigo.</p><button class="text-btn" data-action="export">Guardar una copia ${icon("download")}</button></div><div class="profile"><div class="avatar">${esc((state.goals.name || "Tú").slice(0, 2).toUpperCase())}</div><div><strong>${esc(state.goals.name || "Tu espacio")}</strong><small>${state.demo ? "Vista de ejemplo" : "Mi diario personal"}</small></div>${iconButton("settings", "settings", "Configurar objetivos")}</div></div></aside><main class="main"><header class="topbar"><div class="mobile-brand"><img src="icon.svg" alt="">pulso.</div><div class="breadcrumb">Mi espacio <span>/</span> <strong>${pageNames[view]}</strong></div><div class="top-actions"><span class="status-chip"><i></i>${storageFailed ? "Guardado no disponible" : "Guardado en este dispositivo"}</span><div class="date-control">${icon("calendar")}<input id="selected-date" type="date" value="${selectedDate}" max="${today()}" aria-label="Fecha del diario"></div>${iconButton("download", "export", "Exportar copia de seguridad")}</div></header>${state.demo ? `<div class="demo-banner"><span>${icon("spark")} Estás explorando con datos de ejemplo.</span><button class="text-btn" data-action="start">Empezar mis registros ${icon("arrow")}</button></div>` : ""}${storageFailed ? '<div class="info-box">El almacenamiento no está disponible. Exporta una copia antes de cerrar.</div>' : ""}<div id="page">${{ home: homePage, nutrition: nutritionPage, training: trainingPage, progress: progressPage, library: libraryPage, goals: goalsPage }[view]()}</div></main><nav class="mobile-nav" aria-label="Navegación móvil"><span class="nav-pill" aria-hidden="true"></span>${[
         ["home", "home", "Hoy"],
         ["training", "dumbbell", "Entreno"],
         ["progress", "chart", "Progreso"],
@@ -516,7 +516,7 @@ function miniWeightChart() {
         `${(i / (ws.length - 1)) * 140 + 5},${50 - ((w.kg - min) / (max - min)) * 38}`,
     )
     .join(" ");
-  return `<svg class="mini-chart" viewBox="0 0 150 58" aria-label="Tendencia del peso" role="img"><polyline points="${points}" fill="none" stroke="#8ba36c" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  return `<svg class="mini-chart" viewBox="0 0 150 58" aria-label="Tendencia del peso" role="img"><polyline points="${points}" fill="none" stroke="#4566a9" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
 function nutritionPage() {
   return `${heading("Alimenta tu progreso.", "Busca, elige tu porción y sigue con tu día.", button("Repetir día anterior", "copy-day", "copy", "") + button("Registrar alimento", "add-food"), "ALIMENTACIÓN")}<section class="nutrition-summary">${calorieCard()}${macrosCard()}</section>${meals
@@ -553,7 +553,7 @@ function muscleOverview() {
 function trainingPage() {
   const session = getSession();
   const liveToday = state.sessions.some((s) => s.date === selectedDate && !s.finished);
-  return `${heading("Fuerza y cardio.", "Tus series, tus minutos y tu progreso.", button("Nueva sesión", "new-session", "plus"), "ENTRENAMIENTO")}<div class="tabs" role="tablist" aria-label="Entrenamiento">${[
+  return `${heading("Fuerza y cardio.", "", button("Nueva sesión", "new-session", "plus"), "ENTRENAMIENTO")}<div class="tabs" role="tablist" aria-label="Entrenamiento">${[
     ["session", "Sesión del día"],
     ["volume", "Volumen por músculo"],
     ["routines", "Rutinas"],
@@ -567,7 +567,7 @@ function trainingPage() {
     tab === "volume"
       ? patternOverview() + muscleOverview()
       : tab === "session"
-        ? `<div class="grid-2 workout-grid"><article class="card">${session ? sessionEditor(session) : empty("Tu próxima sesión empieza aquí.", "Elige una rutina o crea una sesión con tus ejercicios.", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleVolumeCard()}<article class="card spacer-top"><h3>Entrena con contexto</h3><p class="help-text" style="margin-top:13px">El RIR registra cuántas repeticiones crees que podrías haber hecho al terminar una serie. 0 = ninguna más. Si lo dejas vacío, se cuenta como 0 (al fallo).</p><p class="help-text" style="margin-top:10px">Toca Carga, Reps o RIR para abrir la rueda y desliza hasta el valor. Una serie queda hecha al elegir las repeticiones. El volumen suma carga × repeticiones de las series registradas. En ejercicios con peso corporal registra solo la carga añadida.</p><p class="help-text" style="margin-top:10px">Cada ejercicio puede sumar series directas e indirectas a distintos músculos. Puedes editar esa distribución con el botón de músculos de cada ejercicio.</p></article></div></div>`
+        ? `<div class="grid-2 workout-grid"><article class="card">${session ? sessionEditor(session) : empty("Tu próxima sesión empieza aquí.", "", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleVolumeCard()}</div></div>`
         : tab === "routines"
           ? routinesPage()
           : historyPage()
@@ -618,7 +618,7 @@ function dayCardioSection() {
     return `<article class="cardio-entry"><div class="cardio-entry-icon">${icon("clock")}</div><div class="cardio-entry-info"><h3>${esc(activity.name)}</h3><p>${esc(activity.label)}</p><span>${fmt(r.minutes, r.minutes % 1 ? 1 : 0)} min · ${r.source === "estimate" ? `Estimación · ${fmt(r.weightKg, 1)} kg` : "Kcal activas introducidas"}</span>${r.notes ? `<p>${esc(r.notes)}</p>` : ""}</div><div class="cardio-entry-energy"><strong>${fmt(r.kcal)}</strong><small>kcal activas</small><div>${iconButton("edit", "edit-cardio", "Editar " + activity.name, `data-id="${r.id}"`)}${iconButton("trash", "delete-cardio", "Eliminar " + activity.name, `data-id="${r.id}"`)}</div></div></article>`;
   }).join("");
   const earlier = [...new Set(records.filter((r) => r.date !== selectedDate).map((r) => r.date))];
-  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("clock")}</div><div><h3>Cardio</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${day.length ? `${fmt(minutes, minutes % 1 ? 1 : 0)} min · ${fmt(cardioTotals(state.cardio, [selectedDate]).kcal)} kcal activas` : "se registra por tiempo"}</p></div>${iconButton("plus", "new-cardio", "Registrar cardio")}</div>${day.length ? rows(day) : `<p class="help-text" style="margin-top:12px">Sin cardio en esta fecha. Se registra por tiempo y cuenta como un ejercicio más del día.</p>`}${earlier.length ? `<details class="cardio-history"><summary>Otros días del periodo</summary>${earlier.map((d) => `<h3 class="cardio-date">${dateLabel(d, { weekday: "long", day: "numeric", month: "short" })}</h3>${rows(records.filter((r) => r.date === d))}`).join("")}</details>` : ""}<details class="cardio-method"><summary>Cómo se estiman las kcal</summary><p>Se usan la actividad, el tiempo y el peso que confirmas al registrar. Se descuenta el gasto en reposo de ese tiempo: son kcal activas aproximadas, no una medición individual.</p><p>Referencia para adultos de 19 a 59 años. Para otras actividades, intensidades o edades, introduce las kcal activas de tu dispositivo.</p><a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio de Actividades Físicas 2024</a></details></div>`;
+  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("clock")}</div><div><h3>Cardio</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${day.length ? `${fmt(minutes, minutes % 1 ? 1 : 0)} min · ${fmt(cardioTotals(state.cardio, [selectedDate]).kcal)} kcal activas` : "se registra por tiempo"}</p></div>${iconButton("plus", "new-cardio", "Registrar cardio")}</div>${day.length ? rows(day) : ``}${earlier.length ? `<details class="cardio-history"><summary>Otros días del periodo</summary>${earlier.map((d) => `<h3 class="cardio-date">${dateLabel(d, { weekday: "long", day: "numeric", month: "short" })}</h3>${rows(records.filter((r) => r.date === d))}`).join("")}</details>` : ""}<details class="cardio-method"><summary>Cómo se estiman las kcal</summary><p>Se usan la actividad, el tiempo y el peso que confirmas al registrar. Se descuenta el gasto en reposo de ese tiempo: son kcal activas aproximadas, no una medición individual.</p><p>Referencia para adultos de 19 a 59 años. Para otras actividades, intensidades o edades, introduce las kcal activas de tu dispositivo.</p><a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio de Actividades Físicas 2024</a></details></div>`;
 }
 
 function cardioModal(entry) {
@@ -811,7 +811,7 @@ function dayVideoSection() {
       return `<article class="cardio-entry"><div class="cardio-entry-icon">${icon("spark")}</div><div class="cardio-entry-info"><h3>${esc(ex ? ex.name : r.exerciseId)}</h3><p>ROM media ${fmt(r.summary.avgRomDeg)}° · ${fmt(r.summary.avgEccentricMs / 1000, 1)} s bajar · ${fmt(r.summary.avgConcentricMs / 1000, 1)} s subir</p><span>${velLabel(r)}</span></div><div class="cardio-entry-energy"><strong>${r.summary.repCount}</strong><small>reps</small><div>${iconButton("search", "view-video", "Ver análisis", `data-id="${r.id}"`)}${iconButton("trash", "delete-video", "Eliminar análisis", `data-id="${r.id}"`)}</div></div></article>`;
     })
     .join("");
-  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("spark")}</div><div><h3>Análisis por video</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${records.length ? `${records.length} ${records.length === 1 ? "serie analizada" : "series analizadas"}` : "una serie por video, de lado"}</p></div>${iconButton("plus", "new-video-analysis", "Analizar un video")}</div>${records.length ? rows : `<p class="help-text" style="margin-top:12px">Carga un video de una serie para contar repeticiones, medir el recorrido y los tiempos de cada fase. El video se procesa en tu navegador y no se guarda.</p>`}<details class="cardio-method"><summary>Cómo interpretar el análisis</summary><p>Las medidas salen de la posición estimada del cuerpo en el video: son referencias de registro, no una evaluación de tu técnica ni un diagnóstico.</p><p>Para un conteo estable: cámara fija de lado, cuerpo completo visible, una sola serie por video de menos de 2 minutos.</p><p>La velocidad usa tu estatura para aproximarse a cm/s; sin estatura registrada se muestran unidades relativas del video.</p></details></div>`;
+  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("spark")}</div><div><h3>Análisis por video</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${records.length ? `${records.length} ${records.length === 1 ? "serie analizada" : "series analizadas"}` : "una serie por video, de lado"}</p></div>${iconButton("plus", "new-video-analysis", "Analizar un video")}</div>${records.length ? rows : `<p class="help-text">Carga un video de una serie para contar repeticiones, medir el recorrido y los tiempos de cada fase. El video se procesa en tu navegador y no se guarda.</p>`}<details class="cardio-method"><summary>Cómo interpretar el análisis</summary><p>Las medidas salen de la posición estimada del cuerpo en el video: son referencias de registro, no una evaluación de tu técnica ni un diagnóstico.</p><p>Para un conteo estable: cámara fija de lado, cuerpo completo visible, una sola serie por video de menos de 2 minutos.</p><p>La velocidad usa tu estatura para aproximarse a cm/s; sin estatura registrada se muestran unidades relativas del video.</p></details></div>`;
 }
 
 function videoBarPathSvg(points) {
@@ -830,7 +830,7 @@ function videoBarPathSvg(points) {
   const path = points.map((p, i) => `${i ? "L" : "M"}${px(p[0]).toFixed(1)} ${py(p[1]).toFixed(1)}`).join(" ");
   const first = points[0];
   const last = points[points.length - 1];
-  return `<svg class="video-path" viewBox="0 0 100 130" role="img" aria-label="Recorrido de la barra"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/><circle cx="${px(first[0]).toFixed(1)}" cy="${py(first[1]).toFixed(1)}" r="3.2" fill="var(--green)"/><circle cx="${px(last[0]).toFixed(1)}" cy="${py(last[1]).toFixed(1)}" r="3.2" fill="var(--orange)"/></svg>`;
+  return `<svg class="video-path" viewBox="0 0 100 130" role="img" aria-label="Recorrido de la barra"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/><circle cx="${px(first[0]).toFixed(1)}" cy="${py(first[1]).toFixed(1)}" r="3.2" fill="var(--accent)"/><circle cx="${px(last[0]).toFixed(1)}" cy="${py(last[1]).toFixed(1)}" r="3.2" fill="var(--orange)"/></svg>`;
 }
 
 function videoResultsMarkup(r) {
@@ -1014,6 +1014,60 @@ function videoSetModal(record) {
   });
 }
 
+function previousExercise(exerciseId, currentSession) {
+  const currentIndex = state.sessions.findIndex((session) => session.id === currentSession.id);
+  const sessions = state.sessions
+    .filter((session, index) => session.date < currentSession.date ||
+      (session.date === currentSession.date && index < currentIndex))
+    .slice().reverse().sort((a, b) => b.date.localeCompare(a.date));
+  for (const session of sessions) {
+    const matches = session.exercises.filter((exercise) => exercise.exerciseId === exerciseId);
+    const sets = matches.flatMap((exercise) => exercise.sets.filter((set) => set.done));
+    if (sets.length) return { date: session.date, sets };
+  }
+  return null;
+}
+function previousExerciseMarkup(exerciseId, session) {
+  const previous = previousExercise(exerciseId, session);
+  if (!previous) return '<p>Sin sesiones anteriores.</p>';
+  return `<strong>Última vez · ${dateLabel(previous.date)}</strong><span>${previous.sets.length} ${previous.sets.length === 1 ? "serie" : "series"}</span><div class="previous-sets">${previous.sets.map((set, index) => {
+    const unit = set.unit === "lb" ? "lb" : "kg";
+    const weight = unit === "lb" ? kgToLb(set.kg) : set.kg;
+    const formatted = Number.isFinite(weight) ? fmt(weight, Number.isInteger(weight) ? 0 : 1) : "—";
+    return `<span>Serie ${index + 1} · ${set.reps} reps · ${formatted} ${unit}</span>`;
+  }).join("")}</div>`;
+}
+let exerciseSwipe = null;
+document.addEventListener("touchstart", (event) => {
+  const card = event.target.closest(".exercise-swipe");
+  if (!card || event.touches.length !== 1 || event.target.closest("input, textarea, select")) return;
+  const touch = event.touches[0];
+  exerciseSwipe = { card, id: touch.identifier, x: touch.clientX, y: touch.clientY, horizontal: false, rejected: false };
+}, { passive: true });
+document.addEventListener("touchmove", (event) => {
+  if (!exerciseSwipe) return;
+  const touch = [...event.touches].find((item) => item.identifier === exerciseSwipe.id);
+  if (!touch) return;
+  const dx = touch.clientX - exerciseSwipe.x;
+  const dy = touch.clientY - exerciseSwipe.y;
+  if (!exerciseSwipe.horizontal && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) exerciseSwipe.rejected = true;
+  if (exerciseSwipe.rejected) return;
+  if (!exerciseSwipe.horizontal && dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.2) exerciseSwipe.horizontal = true;
+  if (!exerciseSwipe.horizontal) return;
+  event.preventDefault();
+  const distance = Math.min(Math.max(-dx, 0), exerciseSwipe.card.clientWidth * 0.82);
+  exerciseSwipe.card.style.setProperty("--swipe-distance", `${distance}px`);
+  exerciseSwipe.card.classList.add("swiping");
+}, { passive: false });
+function endExerciseSwipe(event) {
+  if (!exerciseSwipe || ![...event.changedTouches].some((touch) => touch.identifier === exerciseSwipe.id)) return;
+  const card = exerciseSwipe.card;
+  exerciseSwipe = null;
+  card.classList.remove("swiping");
+  card.style.removeProperty("--swipe-distance");
+}
+document.addEventListener("touchend", endExerciseSwipe);
+document.addEventListener("touchcancel", endExerciseSwipe);
 function sessionEditor(s) {
   return `<div class="workout-header">
     <div>
@@ -1026,7 +1080,8 @@ function sessionEditor(s) {
     </div>
   </div>
   ${s.exercises.map((ex, ei) => `
-    <div class="exercise-card">
+    <div class="exercise-card exercise-swipe">
+      <div class="previous-exercise" aria-hidden="true">${previousExerciseMarkup(ex.exerciseId, s)}</div><div class="exercise-swipe-content">
       <div class="exercise-top">
         ${exerciseSvg(ex)}
         <div>
@@ -1053,6 +1108,7 @@ function sessionEditor(s) {
       <div class="exercise-foot">
         <div class="feeling mini" role="group" aria-label="Sensación de ${esc(ex.name)}">${["😣", "😕", "😐", "🙂", "🤩"].map((emoji, i) => `<button type="button" class="${ex.feeling === i + 1 ? "selected" : ""}" data-action="exercise-feeling" data-session="${s.id}" data-ei="${ei}" data-value="${i + 1}" aria-label="Sensación ${i + 1} de 5 en ${esc(ex.name)}" aria-pressed="${ex.feeling === i + 1}">${emoji}</button>`).join("")}</div>
         <input class="exercise-note" type="text" data-session="${s.id}" data-ei="${ei}" maxlength="280" placeholder="Nota: agarre, molestias, progresos…" value="${esc(ex.note || "")}">
+      </div>
       </div>
     </div>`).join("")}
   ${button("Añadir ejercicio", "add-exercise", "plus", "full", `data-id="${s.id}"`)}
@@ -1279,7 +1335,7 @@ function historyPage() {
   const sessions = state.sessions
     .filter((s) => s.date <= selectedDate)
     .sort((a, b) => b.date.localeCompare(a.date));
-  return `<article class="card"><div class="section-heading"><div><h2>Tu historial de entrenamiento</h2><p>Hasta el ${dateLabel(selectedDate)} · ${sessions.length} sesiones</p></div></div>${sessions.length ? sessions.map((s) => `<div class="history-row"><div class="food-emoji">${s.finished ? "🏋️" : "⏳"}</div><div><h4>${esc(s.name)} <span class="tag ${s.finished ? "green" : "orange"}">${s.finished ? "Completada" : "En curso"}</span></h4><p>${dateLabel(s.date)} · ${completedSets(s).length} series · ${fmt(sessionVolume(s))} kg · Sensación ${s.feeling}/5</p></div><div style="margin-left:auto;display:flex;gap:7px">${iconButton("copy", "repeat-session", "Repetir esta sesión hoy", `data-id="${s.id}"`)}${iconButton("arrow", "open-session", "Ver sesión", `data-id="${s.id}"`)}</div></div>`).join("") : empty("Cada sesión tendrá su lugar.", "Tus entrenamientos aparecerán aquí cuando crees el primero.", "new-session", "Crear sesión", "dumbbell")}</article>`;
+  return `<article class="card"><div class="section-heading"><div><h2>Tu historial de entrenamiento</h2><p>Hasta el ${dateLabel(selectedDate)} · ${sessions.length} sesiones</p></div></div>${sessions.length ? sessions.map((s) => `<div class="history-row"><div class="food-emoji">${s.finished ? "🏋️" : "⏳"}</div><div><h4>${esc(s.name)} <span class="tag ${s.finished ? "green" : "orange"}">${s.finished ? "Completada" : "En curso"}</span></h4><p>${dateLabel(s.date)} · ${completedSets(s).length} series · ${fmt(sessionVolume(s))} kg · Sensación ${s.feeling}/5</p></div><div style="margin-left:auto;display:flex;gap:7px">${iconButton("copy", "repeat-session", "Repetir esta sesión hoy", `data-id="${s.id}"`)}${iconButton("arrow", "open-session", "Ver sesión", `data-id="${s.id}"`)}${iconButton("trash", "delete-session", "Eliminar sesión", `data-id="${s.id}"`)}</div></div>`).join("") : empty("Cada sesión tendrá su lugar.", "Tus entrenamientos aparecerán aquí cuando crees el primero.", "new-session", "Crear sesión", "dumbbell")}</article>`;
 }
 function progressPage() {
   const w = weightStats(state.weights, selectedDate),
@@ -1982,7 +2038,7 @@ function routinesPage() {
           )
           .join(
             "",
-          )}</div><div class="routine-actions">${button("Usar rutina", "use-routine", "plus", "primary", `data-index="${i}"`)}${button(r.id ? "Editar" : "Personalizar", "edit-routine", "edit", "", `data-index="${i}"`)}${r.id ? iconButton("trash", "delete-routine", "Eliminar " + r.name, `data-id="${r.id}"`) : ""}</div></article>`,
+          )}</div><div class="routine-actions">${button("Usar rutina", "use-routine", "plus", "primary", `data-index="${i}"`)}${button(r.id ? "Editar" : "Personalizar", "edit-routine", "edit", "", `data-index="${i}"`)}${r.id ? button("Eliminar", "delete-routine", "trash", "", `data-id="${r.id}" aria-label="Eliminar ${esc(r.name)}"`) : ""}</div></article>`,
     )
     .join("")}</div>`;
 }
@@ -2729,7 +2785,7 @@ document.addEventListener("click", (e) => {
         "Se eliminará esta sesión y sus series registradas.",
         () => {
           state.sessions = state.sessions.filter((s) => s.id !== d.id);
-          currentSessionId = null;
+          if (currentSessionId === d.id) currentSessionId = null;
           save("Sesión eliminada.");
         },
         "Eliminar sesión",
