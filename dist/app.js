@@ -1052,10 +1052,10 @@ document.addEventListener("touchmove", (event) => {
   const dy = touch.clientY - exerciseSwipe.y;
   if (!exerciseSwipe.horizontal && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) exerciseSwipe.rejected = true;
   if (exerciseSwipe.rejected) return;
-  if (!exerciseSwipe.horizontal && dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.2) exerciseSwipe.horizontal = true;
+  if (!exerciseSwipe.horizontal && dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) exerciseSwipe.horizontal = true;
   if (!exerciseSwipe.horizontal) return;
   event.preventDefault();
-  const distance = Math.min(Math.max(-dx, 0), exerciseSwipe.card.clientWidth * 0.82);
+  const distance = Math.min(Math.max(dx, 0), exerciseSwipe.card.clientWidth * 0.82);
   exerciseSwipe.card.style.setProperty("--swipe-distance", `${distance}px`);
   exerciseSwipe.card.classList.add("swiping");
 }, { passive: false });
