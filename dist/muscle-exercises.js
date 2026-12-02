@@ -5,7 +5,7 @@ import { exerciseRegions } from "./muscle-regions.js";
 // Lista del catálogo, limitada a la porción anatómica seleccionada en el modelo.
 export function exercisesForMuscleRegion(group, region, catalog = exercises) {
   const canonicalGroup = canonicalMuscle(group);
-  return catalog.flatMap((exercise) => {
+  const matches = catalog.flatMap((exercise) => {
     const roles = exerciseMuscles(exercise);
     const groupRole = roles.primary.includes(canonicalGroup)
       ? "direct"
@@ -18,4 +18,5 @@ export function exercisesForMuscleRegion(group, region, catalog = exercises) {
       : regions.indirect.includes(region) ? "indirect" : null;
     return role ? [{ exercise, role: groupRole === "indirect" ? "indirect" : role }] : [];
   });
+  return matches.sort((left, right) => (left.role === "indirect") - (right.role === "indirect"));
 }
