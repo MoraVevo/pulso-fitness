@@ -1295,7 +1295,7 @@ function recentExerciseUnit(id, date) {
   return "kg";
 }
 function muscleModelCard() {
-  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · pellizca para acercar</p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><p class="source-note">BodyParts3D · Z-Anatomy · Écorché · adaptado por Pulso · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p></article>`;
+  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · pellizca para acercar</p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><div class="muscle-scale" aria-label="Escala semanal: azul 0 series, rojo 25 o más"><span>0 series</span><span class="muscle-scale-bar" aria-hidden="true"></span><span>25 o más</span></div><p class="muscle-scale-note">Series directas e indirectas · semana de lunes a domingo. Gris: sin detalle disponible.</p><p class="source-note">BodyParts3D · Z-Anatomy · Écorché · adaptado por Pulso · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p></article>`;
 }
 function muscleVolumeCard() {
   const stats = currentTrainingStats();

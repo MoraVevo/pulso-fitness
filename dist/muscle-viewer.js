@@ -1,7 +1,7 @@
 import * as THREE from "./vendor/three/three.module.js";
 import { GLTFLoader } from "./vendor/three/GLTFLoader.js";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
-import { muscleInfo } from "./muscle-selection.js";
+import { muscleInfo, weeklyMuscleIntensity } from "./muscle-selection.js";
 
 export async function showMuscleModel(container, breakdown) {
   const status = container.querySelector(".muscle-model-status");
@@ -19,13 +19,15 @@ export async function showMuscleModel(container, breakdown) {
     scene.add(light);
     const model = await new GLTFLoader().loadAsync(new URL("./anatomy/muscles.glb", import.meta.url).href);
     if (!container.isConnected) { renderer.dispose(); return; }
-    const palette = [0x7d9cbe, 0x92abc5, 0x6e8dac, 0xa6b9ce, 0x8499b5];
+    const low = new THREE.Color(0x91bde7);
+    const high = new THREE.Color(0xd13340);
     model.scene.traverse((object) => {
       if (!object.isMesh) return;
-      const group = (object.userData.name || object.name).replace(/^(left|right) /i, "").replace(/ (left|right) /i, " ");
-      const colorIndex = [...group].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 0) % palette.length;
+      const info = muscleInfo(object.userData.name || object.name, breakdown);
+      const intensity = weeklyMuscleIntensity(info);
+      const color = intensity === null ? new THREE.Color(0xb2b9c2) : low.clone().lerp(high, intensity);
       object.material.dispose();
-      object.material = new THREE.MeshStandardMaterial({ color: palette[colorIndex], roughness: 0.9, side: THREE.DoubleSide });
+      object.material = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide });
       const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(object.geometry, 50),
         new THREE.LineBasicMaterial({ color: 0x314c69, transparent: true, opacity: 0.35 }),
