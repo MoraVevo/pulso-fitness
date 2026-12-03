@@ -142,3 +142,20 @@ test("el modelo conecta serrato, tibial anterior y erectores lumbares", () => {
     assert.equal(info.direct, 2);
   }
 });
+
+test("las mallas de redondo mayor y menor se asignan a regiones separadas de Espalda", () => {
+  const data = { Espalda: { regions: {
+    "teres-major": { direct: 2, indirect: 0 },
+    "teres-minor": { direct: 0, indirect: 2 },
+  } } };
+  for (const [name, region, direct, indirect] of [
+    ["Left teres major", "teres-major", 2, 0],
+    ["Right teres minor", "teres-minor", 0, 2],
+  ]) {
+    const info = muscleInfo(name, data);
+    assert.equal(info.group, "Espalda");
+    assert.equal(info.region, region);
+    assert.equal(info.direct, direct);
+    assert.equal(info.indirect, indirect);
+  }
+});

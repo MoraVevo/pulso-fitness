@@ -4,7 +4,7 @@ import { exercises, exerciseMuscles } from "./exercises.js";
 // Reference: ACE exercise library; shoulder portions and back muscles are kept separate.
 export const muscleRegions = {
   Pecho: [["pec-clavicular", "Pectoral · porción clavicular"], ["pec-sternal", "Pectoral · porción esternocostal"]],
-  Espalda: [["lats", "Dorsales"], ["rhomboids", "Romboides"], ["erectors", "Erectores espinales · zona lumbar"], ["infraspinatus", "Infraespinoso"]],
+  Espalda: [["lats", "Dorsales"], ["rhomboids", "Romboides"], ["teres-major", "Redondo mayor"], ["erectors", "Erectores espinales · zona lumbar"], ["infraspinatus", "Infraespinoso"], ["teres-minor", "Redondo menor"]],
   Deltoides: [["delt-front", "Deltoides anterior"], ["delt-side", "Deltoides lateral"], ["delt-rear", "Deltoides posterior"]],
   Tríceps: [["tri-long", "Cabeza larga"], ["tri-lateral", "Cabeza lateral"], ["tri-medial", "Cabeza medial"]],
   Bíceps: [["biceps", "Bíceps braquial"], ["brachialis", "Braquial"]],
@@ -38,7 +38,8 @@ assign("ohp dumbbell-ohp machine-ohp", "Deltoides", ["delt-front", "delt-side"])
 assign("lateral cable-lateral", "Deltoides", ["delt-side", "delt-front"], ["delt-rear"]);
 assign("rear-delt reverse-pec-deck facepull row cable-row machine-row dumbbell-row chest-supported-row", "Deltoides", ["delt-rear"]);
 assign("pulldown neutral-pulldown pullup chinup pullover", "Espalda", ["lats"]);
-assign("row", "Espalda", ["lats", "rhomboids"], ["erectors"]);
+assign("row", "Espalda", ["lats", "rhomboids", "teres-major"], ["erectors", "infraspinatus", "teres-minor"]);
+assign("row", "Trapecios", ["trap-middle"], ["trap-upper", "trap-lower"]);
 assign("cable-row machine-row dumbbell-row chest-supported-row", "Espalda", ["lats", "rhomboids"]);
 assign("rear-delt reverse-pec-deck facepull", "Espalda", ["rhomboids"], ["infraspinatus"]);
 assign("deadlift", "Espalda", ["erectors"]);

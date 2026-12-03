@@ -205,6 +205,8 @@ const tracking = new Map([
   ["lateral head of triceps brachii", { group: "Tríceps", region: "tri-lateral" }],
   ["medial head of triceps brachii", { group: "Tríceps", region: "tri-medial" }],
   ["latissimus dorsi", { group: "Espalda", region: "lats" }],
+  ["teres major", { group: "Espalda", region: "teres-major" }],
+  ["teres minor", { group: "Espalda", region: "teres-minor" }],
   ["rhomboid major", { group: "Espalda", region: "rhomboids", shared: "Conteo conjunto de los romboides mayor y menor." }],
   ["rhomboid minor", { group: "Espalda", region: "rhomboids", shared: "Conteo conjunto de los romboides mayor y menor." }],
   ["long head of biceps femoris", { group: "Isquiotibiales", region: "biceps-femoris", shared: "Conteo conjunto de las cabezas larga y corta del bíceps femoral." }],

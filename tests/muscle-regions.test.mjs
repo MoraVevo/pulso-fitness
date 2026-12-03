@@ -48,6 +48,40 @@ test("varios músculos y roles dentro de un grupo no duplican el grupo ni la ses
   assert.equal(stats.muscleBreakdown.Deltoides.regions["delt-front"].direct, 2);
 });
 
+test("remo con barra registra espalda y trapecios una vez por grupo con detalle anatómico", () => {
+  const rowDefinition = exercises.find((exercise) => exercise.id === "row");
+  assert.deepEqual(exerciseMuscles(rowDefinition), {
+    primary: ["Espalda", "Trapecios"], secondary: ["Bíceps", "Deltoides"],
+  });
+  const details = exerciseRegions(rowDefinition);
+  assert.deepEqual(details.Espalda, {
+    direct: ["lats", "rhomboids", "teres-major"],
+    indirect: ["erectors", "infraspinatus", "teres-minor"],
+  });
+  assert.deepEqual(details.Trapecios, {
+    direct: ["trap-middle"], indirect: ["trap-upper", "trap-lower"],
+  });
+  const stats = trainingStats([session("row", 3)], "2026-10-22");
+  assert.equal(stats.muscleBreakdown.Espalda.total, 3);
+  assert.equal(stats.muscleBreakdown.Trapecios.total, 3);
+  assert.equal(stats.muscleBreakdown.Trapecios.direct, 3);
+  assert.equal(stats.muscleBreakdown.Trapecios.indirect, 0);
+  assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-middle"].direct, 3);
+  assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-upper"].indirect, 3);
+  assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-lower"].indirect, 3);
+});
+
+test("registros históricos con grupos explícitos no reciben grupos ni regiones nuevos", () => {
+  const old = session("row", 2, {
+    primaryMuscles: ["Espalda"], secondaryMuscles: ["Bíceps", "Deltoides"],
+    muscleRegions: { Espalda: { direct: ["lats", "rhomboids"], indirect: ["erectors"] } },
+  });
+  const stats = trainingStats([old], "2026-10-22");
+  assert.equal(stats.muscleBreakdown.Trapecios, undefined);
+  assert.deepEqual(Object.keys(stats.muscleBreakdown.Espalda.regions).sort(), ["erectors", "lats", "rhomboids"]);
+  assert.deepEqual(exerciseRegions(old.exercises[0]).Espalda, old.exercises[0].muscleRegions.Espalda);
+});
+
 test("el detalle respeta ambos periodos, las series pendientes y el límite de fecha", () => {
   const pending = session("lateral", 2);
   pending.exercises[0].sets[1].done = false;

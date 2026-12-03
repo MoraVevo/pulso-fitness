@@ -104,7 +104,7 @@ const rows = [
     ["Espalda"],
     ["Bíceps"],
   ],
-  ["row", "Remo con barra", "Barra", ["Espalda"], ["Bíceps", "Deltoides"]],
+  ["row", "Remo con barra", "Barra", ["Espalda", "Trapecios"], ["Bíceps", "Deltoides"]],
   ["cable-row", "Remo sentado", "Polea", ["Espalda"], ["Bíceps", "Deltoides"]],
   [
     "machine-row",
