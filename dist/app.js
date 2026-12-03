@@ -19,7 +19,7 @@ import {
   trainingDays,
   weightStats,
   navyBodyFat,
-  e1RM,
+  bestEstimatedSet,
   patternProgress,
   trendWord,
   validState,
@@ -1027,8 +1027,7 @@ function previousExercise(exerciseId, currentSession) {
   }
   return null;
 }
-function previousExerciseMarkup(exerciseId, session) {
-  const previous = previousExercise(exerciseId, session);
+function previousExerciseMarkup(previous) {
   if (!previous) return '<p>Sin sesiones anteriores.</p>';
   return `<strong>Última vez · ${dateLabel(previous.date)}</strong><span>${previous.sets.length} ${previous.sets.length === 1 ? "serie" : "series"}</span><div class="previous-sets">${previous.sets.map((set, index) => {
     const unit = set.unit === "lb" ? "lb" : "kg";
@@ -1036,6 +1035,23 @@ function previousExerciseMarkup(exerciseId, session) {
     const formatted = Number.isFinite(weight) ? fmt(weight, Number.isInteger(weight) ? 0 : 1) : "—";
     return `<span>Serie ${index + 1} · ${set.reps} reps · ${formatted} ${unit}</span>`;
   }).join("")}</div>`;
+}
+
+function estimatedLoad(kg, unit) {
+  return `${fmt(unit === "lb" ? kgToLb(kg) : kg, 1)} ${unit}`;
+}
+
+function workoutEstimate(sets, previous) {
+  const current = bestEstimatedSet(sets);
+  const before = bestEstimatedSet(previous?.sets || []);
+  if (!current && !before) return "";
+  const unit = (current || before).set.unit === "lb" ? "lb" : "kg";
+  const delta = current && before ? (current.estimate / before.estimate - 1) * 100 : null;
+  return `<div class="workout-estimate"><strong>1RM estimado</strong>
+    ${current ? `<b>${estimatedLoad(current.estimate, unit)}</b>` : ""}
+    ${before ? `<span>Última sesión · ${estimatedLoad(before.estimate, unit)}</span>` : ""}
+    ${trendBadge(delta)}
+  </div>`;
 }
 let exerciseSwipe = null;
 document.addEventListener("touchstart", (event) => {
@@ -1079,9 +1095,11 @@ function sessionEditor(s) {
       ${iconButton("trash", "delete-session", "Eliminar sesión", `data-id="${s.id}"`)}
     </div>
   </div>
-  ${s.exercises.map((ex, ei) => `
+  ${s.exercises.map((ex, ei) => {
+    const previous = previousExercise(ex.exerciseId, s);
+    return `
     <div class="exercise-card exercise-swipe">
-      <div class="previous-exercise" aria-hidden="true">${previousExerciseMarkup(ex.exerciseId, s)}</div><div class="exercise-swipe-content">
+      <div class="previous-exercise" aria-hidden="true">${previousExerciseMarkup(previous)}</div><div class="exercise-swipe-content">
       <div class="exercise-top">
         ${exerciseSvg(ex)}
         <div>
@@ -1091,6 +1109,7 @@ function sessionEditor(s) {
         ${iconButton("target", "edit-exercise-muscles", "Editar músculos de " + ex.name, `data-session="${s.id}" data-ei="${ei}"`)}
         ${iconButton("x", "remove-exercise", "Quitar ejercicio", `data-session="${s.id}" data-ei="${ei}"`)}
       </div>
+      ${workoutEstimate(ex.sets, previous)}
       <div class="set-list">
         ${ex.sets.map((set, si) => `
           <div class="set-entry ${set.done ? "completed" : ""}" data-set-row="${ei}-${si}">
@@ -1110,7 +1129,8 @@ function sessionEditor(s) {
         <input class="exercise-note" type="text" data-session="${s.id}" data-ei="${ei}" maxlength="280" placeholder="Nota: agarre, molestias, progresos…" value="${esc(ex.note || "")}">
       </div>
       </div>
-    </div>`).join("")}
+    </div>`;
+  }).join("")}
   ${button("Añadir ejercicio", "add-exercise", "plus", "full", `data-id="${s.id}"`)}
   ${s.exercises.length ? button("Guardar como rutina", "save-session-routine", "book", "full spacer-top", `data-id="${s.id}"`) : ""}
   <div class="field spacer-top">
@@ -1427,7 +1447,7 @@ function exerciseProgressCard() {
   const current = list.some((e) => e.id === progressExercise)
     ? progressExercise
     : list[0]?.id;
-  return `<article class="card"><div class="section-heading"><div><h2>Progreso por ejercicio</h2><p>Mejor carga realizada en cada sesión</p></div></div><div class="field"><label for="progress-exercise">Ejercicio</label><select id="progress-exercise">${list
+  return `<article class="card"><div class="section-heading"><div><h2>Progreso por ejercicio</h2><p>Compara el 1RM estimado entre sesiones.</p></div></div><div class="field"><label for="progress-exercise">Ejercicio</label><select id="progress-exercise">${list
     .map(
       (e) =>
         `<option value="${e.id}" ${e.id === current ? "selected" : ""}>${esc(e.name)}</option>`,
@@ -1450,14 +1470,8 @@ function exerciseProgress(id) {
       const sets = s.exercises
         .filter((e) => e.exerciseId === id)
         .flatMap((e) => e.sets.filter((t) => t.done));
-      const estimates = sets
-        .map((t) => e1RM(t.kg, t.reps, t.rir))
-        .filter((v) => v != null);
-      return {
-        date: s.date,
-        sets,
-        e1: estimates.length ? Math.max(...estimates) : null,
-      };
+      const best = bestEstimatedSet(sets);
+      return { date: s.date, sets, best, e1: best?.estimate ?? null };
     })
     .filter((r) => r.sets.length);
   if (!rows.length) {
@@ -1468,10 +1482,11 @@ function exerciseProgress(id) {
       "Completa una sesión con este ejercicio.",
     );
   }
-  let running = -Infinity;
+  let running = null;
   for (const r of rows) {
-    r.pr = r.e1 != null && r.e1 > running;
-    if (r.e1 != null && r.e1 > running) running = r.e1;
+    r.delta = r.e1 != null && running != null ? (r.e1 / running.previous - 1) * 100 : null;
+    r.pr = r.e1 != null && running != null && r.e1 > running.best;
+    if (r.e1 != null) running = { previous: r.e1, best: Math.max(r.e1, running?.best ?? r.e1) };
   }
   const recent = rows.filter(
     (r) => r.date > shiftDate(selectedDate, -56) && r.e1 != null,
@@ -1485,18 +1500,16 @@ function exerciseProgress(id) {
   const best8 = recent.length ? Math.max(...recent.map((r) => r.e1)) : null;
   const prev8 = prior.length ? Math.max(...prior.map((r) => r.e1)) : null;
   const delta8 = best8 != null && prev8 ? ((best8 - prev8) / prev8) * 100 : null;
-  return `${exerciseVideoSummary(id)}<p class="help-text">Mejor e1RM de las últimas 8 semanas: <b>${best8 != null ? `${fmt(best8, 1)} kg` : "—"}</b> ${trendBadge(delta8)}</p><div class="weight-log">${rows
-    .map((r, i) => {
-      const best = r.sets.reduce((a, b) =>
-        b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps) ? b : a,
-      );
-      const before = rows[i - 1];
-      const delta =
-        r.e1 != null && before?.e1 != null ? (r.e1 - before.e1) / before.e1 * 100 : null;
-      return `<div class="history-row"><div><h4>${dateLabel(r.date)}${r.pr ? ' <span class="tag green">PR</span>' : ""}</h4><p>${r.sets.length} series · ${fmt(sum(r.sets, (t) => t.kg * t.reps))} kg de volumen</p></div><div class="e1rm-cell"><b>${fmt(best.kg)} kg × ${best.reps}</b>${trendBadge(delta)}</div></div>`;
+  const unit = recentExerciseUnit(id, selectedDate);
+  return `${exerciseVideoSummary(id)}<p class="help-text">Mejor 1RM estimado en 8 semanas · <b>${best8 != null ? estimatedLoad(best8, unit) : "—"}</b> ${trendBadge(delta8)}</p><div class="weight-log">${rows
+    .map((r) => {
+      const series = r.best?.set;
+      const source = series ? `${estimatedLoad(series.kg, unit)} × ${series.reps} reps${Number.isFinite(series.rir) ? ` · RIR ${series.rir}` : ""}` : "";
+      const total = `${r.sets.length} ${r.sets.length === 1 ? "serie" : "series"} · ${fmt(sum(r.sets, (t) => t.kg * t.reps))} kg de volumen`;
+      return `<div class="history-row"><div><h4>${dateLabel(r.date)}${r.pr ? ' <span class="tag green">PR</span>' : ""}</h4>${source ? `<p>${source}</p>` : ""}<p>${total}</p></div><div class="e1rm-cell"><b>${r.best ? estimatedLoad(r.e1, unit) : "Sin estimación"}</b>${trendBadge(r.delta)}</div></div>`;
     })
     .reverse()
-    .join("")}</div><p class="source-note">e1RM: estimación de tu 1RM por la fórmula de Epley desde la mejor serie; orientativa y fiable hasta ~10 repeticiones efectivas.</p>`;
+    .join("")}</div><p class="source-note">El porcentaje compara cada sesión con la anterior que tenga estimación. Epley usa la carga registrada y hasta 12 repeticiones contando las que te quedaban (RIR). Con RIR vacío se estima usando las repeticiones hechas.</p>`;
 }
 const PATTERN_CHIPS = [
   ["push", "Empuje"],
@@ -1572,7 +1585,7 @@ function patternExplorer() {
   const methodNote = `<p class="source-note">${
     progressPattern === "cardio"
       ? 'Referencia de la OMS (2020) para adultos: 150–300 min semanales de actividad moderada. Las kcal activas se estiman con el Compendio de Actividades Físicas 2024. Las semanas sin registros no cuentan como cero. <a href="https://www.who.int/publications/i/item/9789240015128" target="_blank" rel="noopener">Directrices de la OMS</a> · <a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio 2024</a>.'
-      : 'Las series efectivas son las hechas con RIR ≤ 3 (un RIR vacío cuenta como 0, al fallo), la forma habitual de contar la dosis semanal en la literatura de fuerza. El e1RM estima tu 1RM con la fórmula de Epley desde tu mejor serie; es orientativo y fiable hasta ~10 repeticiones efectivas. Las semanas sin registros no cuentan como cero. <a href="https://pubmed.ncbi.nlm.nih.gov/28755134/" target="_blank" rel="noopener">Dosis semanal de series (Schoenfeld et al., 2017)</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/" target="_blank" rel="noopener">Repeticiones y %1RM (Nuzzo et al., 2023)</a>.'
+      : 'Las series efectivas son las hechas con RIR ≤ 3 (un RIR vacío cuenta como 0, al fallo), la forma habitual de contar la dosis semanal en la literatura de fuerza. El 1RM estimado usa la fórmula de Epley y admite hasta 12 repeticiones incluyendo el RIR. Las semanas sin registros no cuentan como cero. <a href="https://pubmed.ncbi.nlm.nih.gov/28755134/" target="_blank" rel="noopener">Dosis semanal de series (Schoenfeld et al., 2017)</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/" target="_blank" rel="noopener">Repeticiones y %1RM (Nuzzo et al., 2023)</a>.'
   }</p>`;
   if (progressPattern === "cardio") {
     const perWeek = data.summary.minutes.last4 / 4;

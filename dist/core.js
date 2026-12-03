@@ -421,6 +421,18 @@ export const e1RM = (kg, reps, rir = 0) => {
     : null;
 };
 
+export function bestEstimatedSet(sets) {
+  let best = null;
+  for (const set of sets) {
+    if (!set.done) continue;
+    const estimate = e1RM(set.kg, set.reps, set.rir);
+    if (estimate != null && (best == null || estimate > best.estimate)) {
+      best = { set, estimate };
+    }
+  }
+  return best;
+}
+
 // Serie efectiva: hecha y con RIR ≤ 3 (el RIR vacío ya entra como 0).
 export const isEffectiveSet = (set) =>
   Boolean(set?.done) && Number(set.rir ?? 0) <= 3;

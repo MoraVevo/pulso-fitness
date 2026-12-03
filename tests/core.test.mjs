@@ -8,6 +8,7 @@ import {
   mealTotals,
   sessionVolume,
   e1RM,
+  bestEstimatedSet,
   patternProgress,
   trendWord,
   routinePlan,
@@ -453,6 +454,18 @@ test('e1RM: Epley puro y ajustado por RIR, con límite de fiabilidad', () => {
   assert.equal(e1RM(60, ''), null);
   assert.equal(e1RM(100, 10, 5), null);
   assert.equal(e1RM(100, 12, 0) != null, true);
+});
+
+test('el 1RM estimado compara distintas repeticiones y carga usando la mejor serie válida', () => {
+  const first = { kg: 20, reps: 10, rir: "", done: true };
+  const next = { kg: 24, reps: 8, rir: 0, done: true };
+  const best = bestEstimatedSet([next, { kg: 26, reps: 4, done: true }, { kg: 30, reps: 15, done: true },
+    { kg: 100, reps: 5, done: false }]);
+  assert.equal(best.set, next);
+  assert.equal(best.estimate.toFixed(1), "30.4");
+  assert.equal(bestEstimatedSet([first]).estimate.toFixed(1), "26.7");
+  assert.equal(((best.estimate / bestEstimatedSet([first]).estimate - 1) * 100).toFixed(1), "14.0");
+  assert.equal(bestEstimatedSet([{ kg: 0, reps: 8, done: true }]), null);
 });
 
 test('trendWord: umbrales al ±5% y sin datos', () => {
