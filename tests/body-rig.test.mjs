@@ -11,9 +11,23 @@ import {
   rowBackMuscle,
   rowBackOffset,
   rowBackWeights,
+  rowMuscleTint,
   squatLegWeights,
   squatQuadAttachmentOffset,
 } from "../dist/body-rig.js";
+
+test("el remo muestra un cambio visible en los flexores del codo y el trapecio ascendente", () => {
+  const row = EXERCISE_MOTIONS.row;
+  const phases = [0, 1.3, 3].map((time) => row.pose(time));
+  for (const name of ["Long head of right biceps brachii", "Short head of right biceps brachii",
+    "Right brachioradialis", "Ascending part of right trapezius"]) {
+    assert.match(name, row.secondary);
+    const [rest, pull, release] = phases.map((pose) => rowMuscleTint(name, pose.right, pose.backContraction));
+    assert.ok(pull - rest > 0.5, name);
+    assert.ok(release < pull && release >= rest, name);
+    assert.ok(pull < phases[1].right.activation, name);
+  }
+});
 
 test("armSide reconoce músculos del brazo y descarta los de la pierna", () => {
   assert.equal(armSide("Long head of right biceps brachii"), "right");

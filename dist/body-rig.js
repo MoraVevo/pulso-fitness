@@ -455,6 +455,16 @@ function rowArmPose(side, bar, height) {
   return { ...arm, activation: 0.3 + 0.7 * height };
 }
 
+export function rowMuscleTint(meshName, arm, backContraction) {
+  // Valores de visualización. La flexión del codo y la retracción
+  // escapular tienen perfiles distintos durante la repetición.
+  const elbow = smoothstep(0.2, 1.9, arm.flexion);
+  if (/biceps brachii|brachialis/i.test(meshName)) return lerp(0.14, 0.77, elbow);
+  if (/brachioradialis/i.test(meshName)) return lerp(0.16, 0.72, elbow);
+  if (rowBackMuscle(meshName) === "trapezius-lower") return lerp(0.19, 0.74, backContraction);
+  return undefined;
+}
+
 const SQUAT_CYCLE = 4.2;
 const SQUAT_BAR = [0, 1.444, -0.076];
 const SQUAT_GRIP_WIDTH = 0.68;

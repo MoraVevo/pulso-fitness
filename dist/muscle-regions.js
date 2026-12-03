@@ -38,9 +38,13 @@ assign("ohp dumbbell-ohp machine-ohp", "Deltoides", ["delt-front", "delt-side"])
 assign("lateral cable-lateral", "Deltoides", ["delt-side", "delt-front"], ["delt-rear"]);
 assign("rear-delt reverse-pec-deck facepull row cable-row machine-row dumbbell-row chest-supported-row", "Deltoides", ["delt-rear"]);
 assign("pulldown neutral-pulldown pullup chinup pullover", "Espalda", ["lats"]);
-assign("row", "Espalda", ["lats", "rhomboids", "teres-major"], ["erectors", "infraspinatus", "teres-minor"]);
-assign("row", "Trapecios", ["trap-middle"], ["trap-upper", "trap-lower"]);
-assign("cable-row machine-row dumbbell-row chest-supported-row", "Espalda", ["lats", "rhomboids"]);
+const rowIds = "row cable-row machine-row dumbbell-row chest-supported-row";
+const rowMovers = ["lats", "rhomboids", "teres-major"];
+const rowCuff = ["infraspinatus", "teres-minor"];
+assign(rowIds, "Espalda", rowMovers, rowCuff);
+assign("row dumbbell-row", "Espalda", rowMovers, ["erectors", ...rowCuff]);
+assign(rowIds, "Trapecios", ["trap-middle"], ["trap-upper", "trap-lower"]);
+assign(rowIds, "Antebrazos", [], ["brachioradialis", "finger-flexors"]);
 assign("rear-delt reverse-pec-deck facepull", "Espalda", ["rhomboids"], ["infraspinatus"]);
 assign("deadlift", "Espalda", ["erectors"]);
 assign("rdl dumbbell-rdl", "Espalda", [], ["erectors"]);
@@ -80,7 +84,36 @@ const general = {
   Pantorrillas: ids("Pantorrillas"), Core: ["abs"], Aductores: ids("Aductores"),
 };
 
+const sameMembers = (a, b) => a?.length === b.length && b.every((item) => a.includes(item));
+
+// Las sesiones anteriores guardaban una copia de los valores del catálogo.
+// Solo se actualizan las copias que coinciden con una distribución anterior completa.
+export function withCurrentRowMuscles(exercise) {
+  const id = exercise.exerciseId || exercise.id;
+  if (!rowIds.split(" ").includes(id)) return exercise;
+  const roles = exerciseMuscles(exercise);
+  if (!sameMembers(roles.secondary, ["Bíceps", "Deltoides"])) return exercise;
+  const recentBarbell = id === "row" && sameMembers(roles.primary, ["Espalda", "Trapecios"]);
+  if (!recentBarbell && !sameMembers(roles.primary, ["Espalda"])) return exercise;
+  const previous = {
+    Espalda: {
+      direct: recentBarbell ? rowMovers : ["lats", "rhomboids"],
+      indirect: recentBarbell ? ["erectors", ...rowCuff] : id === "row" ? ["erectors"] : [],
+    },
+    Bíceps: { direct: [], indirect: ids("Bíceps") },
+    Deltoides: { direct: [], indirect: ["delt-rear"] },
+  };
+  if (recentBarbell) previous.Trapecios = { direct: ["trap-middle"], indirect: ["trap-upper", "trap-lower"] };
+  const saved = exercise.muscleRegions;
+  if (saved && (!sameMembers(Object.keys(saved), Object.keys(previous)) ||
+    !Object.entries(previous).every(([group, { direct, indirect }]) =>
+      sameMembers(saved[group]?.direct, direct) && sameMembers(saved[group]?.indirect, indirect)))) return exercise;
+  const { primaryMuscles, secondaryMuscles } = definitions.get(id);
+  return { ...exercise, primaryMuscles, secondaryMuscles, muscleRegions: undefined };
+}
+
 export function exerciseRegions(exercise) {
+  exercise = withCurrentRowMuscles(exercise);
   const roles = exerciseMuscles(exercise);
   const id = exercise.exerciseId || exercise.id;
   const definition = definitions.get(id);

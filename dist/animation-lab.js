@@ -20,6 +20,7 @@ import {
   rowBackOffset,
   rowBackWeights,
   rowHasRelief,
+  rowMuscleTint,
   squatMuscle,
   squatMuscleOffset,
   squatLegWeights,
@@ -556,7 +557,7 @@ async function main() {
     }
   }
 
-  const applyArm = (side, pose, lowerBody) => {
+  const applyArm = (side, pose, lowerBody, backContraction) => {
     const arm = arms[side];
     arm.scapula.position.set(0, 0, 0);
     arm.upper.position.copy(arm.shoulder);
@@ -571,7 +572,9 @@ async function main() {
     for (const entry of tinted) {
       if (entry.side !== side || !entry.role) continue;
       const activation = lowerBody?.effort ?? pose.activation;
-      if (entry.role === "primary") entry.material.color.copy(low).lerp(high, activation);
+      const rowTint = backContraction === undefined ? undefined : rowMuscleTint(entry.name, pose, backContraction);
+      if (rowTint !== undefined) entry.material.color.copy(low).lerp(high, rowTint);
+      else if (entry.role === "primary") entry.material.color.copy(low).lerp(high, activation);
       else if (entry.role === "secondary") entry.material.color.copy(low).lerp(high, 0.6 * activation);
       else if (entry.role === "stabilizer") entry.material.color.copy(low).lerp(high, 0.22 + 0.13 * activation);
       else entry.material.color.copy(base).lerp(low, 0.6);
@@ -714,7 +717,7 @@ async function main() {
       if (pose.bar) barbell.position.set(...pose.bar);
       for (const side of SIDES) {
         const leg = pose.legs?.[side];
-        applyArm(side, pose[side], pose.torso ? { kneeFlexion: leg.kneeFlexion, effort: pose.legEffort } : null);
+        applyArm(side, pose[side], pose.torso ? { kneeFlexion: leg.kneeFlexion, effort: pose.legEffort } : null, pose.backContraction);
         if (pose.torso) applySquatLeg(side, leg);
         else applyLeg(side, leg);
       }

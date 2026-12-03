@@ -31,7 +31,7 @@ import {
   exerciseMuscles,
   canonicalMuscle,
 } from "./exercises.js";
-import { muscleRegions, exerciseRegions } from "./muscle-regions.js";
+import { muscleRegions, exerciseRegions, withCurrentRowMuscles } from "./muscle-regions.js";
 import { cardioActivities, cardioActivity, estimateCardioKcal, cardioWeightForDate, cardioTotals, dailyEnergy, validCardioRecord } from "./cardio.js";
 import { analyzeVideoFile, loadVideoAnalyzer, drawPoseFrame } from "./video-analyzer.js";
 import { toVideoAnalysis } from "./kinematics.js";
@@ -2312,7 +2312,7 @@ function editExerciseMuscles(sessionId, index) {
   const exercise = state.sessions.find((s) => s.id === sessionId).exercises[
     index
   ];
-  const roles = exerciseMuscles(exercise);
+  const roles = exerciseMuscles(withCurrentRowMuscles(exercise));
   const regions = exerciseRegions(exercise);
   openModal(
     "Músculos de este ejercicio",

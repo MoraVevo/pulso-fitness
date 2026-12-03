@@ -60,7 +60,7 @@ test("varios músculos y roles dentro de un grupo no duplican el grupo ni la ses
 test("remo con barra registra espalda y trapecios una vez por grupo con detalle anatómico", () => {
   const rowDefinition = exercises.find((exercise) => exercise.id === "row");
   assert.deepEqual(exerciseMuscles(rowDefinition), {
-    primary: ["Espalda", "Trapecios"], secondary: ["Bíceps", "Deltoides"],
+    primary: ["Espalda", "Trapecios"], secondary: ["Bíceps", "Deltoides", "Antebrazos"],
   });
   const details = exerciseRegions(rowDefinition);
   assert.deepEqual(details.Espalda, {
@@ -78,6 +78,30 @@ test("remo con barra registra espalda y trapecios una vez por grupo con detalle 
   assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-middle"].direct, 3);
   assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-upper"].indirect, 3);
   assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-lower"].indirect, 3);
+});
+
+test("todas las variantes de remo recuperan el volumen regional de series anteriores con valores de catálogo", () => {
+  for (const id of ["row", "cable-row", "machine-row", "dumbbell-row", "chest-supported-row"]) {
+    const saved = session(id, 2, {
+      primaryMuscles: ["Espalda"], secondaryMuscles: ["Bíceps", "Deltoides"],
+      muscleRegions: {
+        Espalda: { direct: ["lats", "rhomboids"], indirect: id === "row" ? ["erectors"] : [] },
+        Bíceps: { direct: [], indirect: ["biceps", "brachialis"] },
+        Deltoides: { direct: [], indirect: ["delt-rear"] },
+      },
+    });
+    const fresh = session(id, 1);
+    const before = JSON.stringify(saved);
+    const stats = trainingStats([saved, fresh], "2026-10-22");
+    assert.equal(stats.sets, 3, id);
+    assert.equal(stats.muscleBreakdown.Espalda.regions["teres-major"].direct, 3, id);
+    assert.equal(stats.muscleBreakdown.Espalda.regions.infraspinatus.indirect, 3, id);
+    assert.equal(stats.muscleBreakdown.Espalda.regions["teres-minor"].indirect, 3, id);
+    assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-middle"].direct, 3, id);
+    assert.equal(stats.muscleBreakdown.Trapecios.regions["trap-lower"].indirect, 3, id);
+    assert.equal(stats.muscleBreakdown.Antebrazos.regions.brachioradialis.indirect, 3, id);
+    assert.equal(JSON.stringify(saved), before, id);
+  }
 });
 
 test("registros históricos con grupos explícitos no reciben grupos ni regiones nuevos", () => {

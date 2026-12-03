@@ -1,5 +1,5 @@
 import { exerciseMuscles, muscleNames, exercises } from "./exercises.js";
-import { exerciseRegions, validMuscleRegions } from "./muscle-regions.js";
+import { exerciseRegions, validMuscleRegions, withCurrentRowMuscles } from "./muscle-regions.js";
 import { validCardioRecord, cardioActivity } from "./cardio.js";
 import { validVideoAnalysis } from "./kinematics.js";
 
@@ -161,7 +161,8 @@ export function mealTotals(entries) {
   );
 }
 export function completedSets(session) {
-  return (session?.exercises || []).flatMap((e) => {
+  return (session?.exercises || []).flatMap((record) => {
+    const e = withCurrentRowMuscles(record);
     const { primary, secondary } = exerciseMuscles(e);
     const regions = exerciseRegions(e);
     return e.sets
