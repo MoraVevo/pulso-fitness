@@ -620,9 +620,9 @@ export function calfMuscleOffset(meshName, side, x, y, z) {
 
 function calfPose(seconds) {
   const t = ((seconds % CALF_CYCLE) + CALF_CYCLE) % CALF_CYCLE;
-  const height = t < 1.55 ? ease((t - 0.28) / 1.12) : 1 - ease((t - 1.55) / 1.90);
-  // Parciales en posición alargada: de 25° de dorsiflexión a neutro.
-  const ankle = lerp(-25 * Math.PI / 180, 0, height);
+  const height = t < 1.55 ? ease((t - 0.42) / 1.00) : 1 - ease((t - 1.55) / 1.90);
+  // Ambos extremos permanecen en dorsiflexión para mostrar el tramo bajo.
+  const ankle = lerp(-34, -8, height) * Math.PI / 180;
   const [ballY, ballZ] = CALF_FOREFOOT;
   const dy = ballY - RIGHT_LEG.ankle[1] * RAW_TO_METERS;
   const dz = ballZ - RIGHT_LEG.ankle[2] * RAW_TO_METERS;
@@ -632,11 +632,11 @@ function calfPose(seconds) {
     CALF_STEP_HEIGHT - ballY + dy * (1 - Math.cos(ankle)) + dz * Math.sin(ankle),
     dz * (1 - Math.cos(ankle)) - dy * Math.sin(ankle),
   ];
-  const leg = { extension: 0, abduction: 0, kneeFlexion: 0, ankle };
+  const leg = { extension: 0, abduction: 0, kneeFlexion: 0, ankle, toes: -0.12 * ankle };
   const arm = { flexion: 0.08, activation: 0 };
   return {
     right: arm, left: arm, legs: { right: leg, left: leg },
-    calf: { translation, contraction: lerp(-0.28, 0.35, height), effort: lerp(0.48, 0.65, height) },
+    calf: { translation, contraction: lerp(-0.50, 0.24, height), effort: lerp(0.48, 0.65, height) },
   };
 }
 

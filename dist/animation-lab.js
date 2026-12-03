@@ -550,7 +550,7 @@ async function main() {
       // De frente y algo de lado para ver el plano escapular.
       hinge: [new THREE.Vector3(-1.5, 1.55, 2.9), new THREE.Vector3(0, 1.15, 0.15)],
       squat: [new THREE.Vector3(-3.05, 1.45, 2.25), new THREE.Vector3(0, 0.82, 0.02)],
-      calf: [new THREE.Vector3(-1.00, 0.56, -1.32), new THREE.Vector3(0, 0.43, 0.04)],
+      calf: [new THREE.Vector3(-1.26, 0.56, -1.11), new THREE.Vector3(0, 0.43, 0.04)],
       standing: [new THREE.Vector3(-1.55, 1.35, 1.75), new THREE.Vector3(0, 1.15, 0.05)],
     };
     [framing.eye, framing.target] = key === "row"
@@ -775,7 +775,7 @@ async function main() {
         applyArm(side, pose[side], lowerBody, pose.backContraction);
         if (pose.torso) applySquatLeg(side, leg);
         else applyLeg(side, leg);
-        if (pose.calf) legs[side].toes.quaternion.setFromAxisAngle(xAxisLeg, -leg.ankle);
+        if (pose.calf) legs[side].toes.quaternion.setFromAxisAngle(xAxisLeg, leg.toes);
       }
     }
     controls.update();

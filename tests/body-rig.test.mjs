@@ -30,16 +30,17 @@ test("elevación de talones: parciales de abajo con antepiés fijos y rodillas e
     const dz = ballZ - ankleZ;
     for (let t = 0; t < motion.cycle; t += 0.1) {
       const { calf, legs } = motion.pose(t);
-      const { ankle, kneeFlexion } = legs[side];
+      const { ankle, kneeFlexion, toes } = legs[side];
       const [, rise, advance] = calf.translation;
       assert.equal(kneeFlexion, 0);
-      assert.ok(ankle >= -25 * Math.PI / 180 && ankle <= 0);
+      assert.ok(ankle >= -34 * Math.PI / 180 && ankle <= -8 * Math.PI / 180);
+      assert.ok(ankle + toes < 0 && Math.abs(toes) < 5 * Math.PI / 180);
       assert.ok(Math.abs(rise + ankleY + dy * Math.cos(ankle) - dz * Math.sin(ankle) - CALF_STEP_HEIGHT) < 1e-9);
       assert.ok(Math.abs(advance + ankleZ + dy * Math.sin(ankle) + dz * Math.cos(ankle) - ballZ) < 1e-9);
     }
   }
-  assert.ok(Math.abs(motion.pose(0).legs.right.ankle + 25 * Math.PI / 180) < 1e-9);
-  assert.equal(motion.pose(1.5).legs.right.ankle, 0);
+  assert.ok(Math.abs(motion.pose(0).legs.right.ankle + 34 * Math.PI / 180) < 1e-9);
+  assert.ok(Math.abs(motion.pose(1.5).legs.right.ankle + 8 * Math.PI / 180) < 1e-9);
   assert.ok(motion.pose(0).calf.contraction < 0);
   assert.ok(motion.pose(1.5).calf.contraction > 0);
   assert.deepEqual(motion.pose(motion.cycle), motion.pose(0));
