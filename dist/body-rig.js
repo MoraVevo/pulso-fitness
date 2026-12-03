@@ -584,6 +584,53 @@ function squatPose(seconds) {
   return { right: arm("right"), left: arm("left"), legs, bar: SQUAT_BAR, torso: { hip, lean }, legEffort };
 }
 
+const CALF_CYCLE = 4;
+export const CALF_STEP_HEIGHT = 0.12;
+// Centro del antepié en el GLB, a la altura de los metatarsianos.
+export const CALF_FOREFOOT = [0.006, 0.088];
+
+export function calfLegWeights(point, joints, meshName) {
+  if (/calcaneal tendon/i.test(meshName)) {
+    // Extremo inferior en el calcáneo y extremo superior unido a la pantorrilla.
+    const shin = smoothstep(450, 1450, point[1]);
+    return { shin, foot: 1 - shin };
+  }
+  const weights = legWeights(point, joints);
+  const toes = weights.foot * smoothstep(650, 1040, point[2]);
+  return { ...weights, foot: weights.foot - toes, toes };
+}
+
+export function calfMuscleOffset(meshName, side, x, y, z) {
+  const soleus = /soleus/i.test(meshName);
+  const belly = soleus
+    ? smoothstep(0.13, 0.24, y) * (1 - smoothstep(0.29, 0.42, y))
+    : smoothstep(0.21, 0.29, y) * (1 - smoothstep(0.38, 0.49, y));
+  const posterior = 1 - smoothstep(-0.045, -0.006, z);
+  const outward = smoothstep(0.055, 0.12, Math.abs(x));
+  return [(side === "right" ? -1 : 1) * outward * belly * 0.004, 0, -posterior * belly * (soleus ? 0.005 : 0.009)];
+}
+
+function calfPose(seconds) {
+  const t = ((seconds % CALF_CYCLE) + CALF_CYCLE) % CALF_CYCLE;
+  const height = t < 1.7 ? ease((t - 0.18) / 1.18) : 1 - ease((t - 1.7) / 1.88);
+  const ankle = lerp(-0.18, 0.52, height);
+  const [ballY, ballZ] = CALF_FOREFOOT;
+  const dy = ballY - RIGHT_LEG.ankle[1] * RAW_TO_METERS;
+  const dz = ballZ - RIGHT_LEG.ankle[2] * RAW_TO_METERS;
+  // Compensación de la raíz para girar sobre el antepié fijo.
+  const translation = [
+    0,
+    CALF_STEP_HEIGHT - ballY + dy * (1 - Math.cos(ankle)) + dz * Math.sin(ankle),
+    dz * (1 - Math.cos(ankle)) - dy * Math.sin(ankle),
+  ];
+  const leg = { extension: 0, abduction: 0, kneeFlexion: 0, ankle };
+  const arm = { flexion: 0.08, activation: 0 };
+  return {
+    right: arm, left: arm, legs: { right: leg, left: leg },
+    calf: { translation, contraction: height, effort: 0.30 + 0.62 * height },
+  };
+}
+
 export const EXERCISE_MOTIONS = {
   curl: {
     label: "Curl de bíceps",
@@ -675,5 +722,14 @@ export const EXERCISE_MOTIONS = {
     stabilizers: /gluteus medius|erector spinae|longissimus|iliocostalis|multifidus|trapezius|rectus abdominis|oblique/i,
     videoDriven: false,
     pose: squatPose,
+  },
+  calf: {
+    label: "Elevación de talones de pie",
+    cycle: CALF_CYCLE,
+    posture: "calf",
+    primary: /gastrocnemius/i,
+    secondary: /soleus/i,
+    videoDriven: false,
+    pose: calfPose,
   },
 };

@@ -7,6 +7,7 @@ export const exerciseAnimations = {
   lateral: "laterales",
   row: "remo",
   squat: "sentadilla",
+  calf: "pantorrillas",
 };
 
 // URL del laboratorio en modo incrustado (solo el modelo, sin panel), o null.
@@ -16,11 +17,11 @@ export function animationUrl(exerciseId) {
 }
 
 function animationPriority({ exercise, role }) {
-  if (exercise.id === "squat") return role === "direct" ? 2 : 0;
+  if (exercise.id === "squat" || exercise.id === "calf") return role === "direct" ? 2 : 0;
   return Number(Boolean(exerciseAnimations[exercise.id]));
 }
 
-// La sentadilla encabeza las regiones que trabaja directamente. Entre
+// La sentadilla y la elevación de talones encabezan sus regiones directas. Entre
 // ejercicios de igual prioridad se conserva el orden de la lista.
 export function animatedFirst(matches) {
   return matches

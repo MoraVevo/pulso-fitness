@@ -68,3 +68,16 @@ test("la sentadilla conserva su lugar como indirecta en sóleo y lumbares", () =
     assert.ok(list.slice(0, squatIndex).some(({ role }) => role === "direct"));
   }
 });
+
+test("la elevación de talones abre la guía de los gemelos y aparece también en el sóleo", () => {
+  assert.equal(animationUrl("calf"), "animation-lab.html?ejercicio=pantorrillas&embed=1");
+  for (const mesh of ["Medial head of right gastrocnemius", "Lateral head of left gastrocnemius"]) {
+    const { group, region } = muscleInfo(mesh, {});
+    const [first] = animatedFirst(exercisesForMuscleRegion(group, region));
+    assert.equal(first.exercise.id, "calf", mesh);
+    assert.equal(first.role, "direct", mesh);
+  }
+  const list = animatedFirst(exercisesForMuscleRegion("Pantorrillas", "soleus"));
+  assert.equal(list[0].exercise.id, "seated-calf");
+  assert.equal(list.find(({ exercise }) => exercise.id === "calf").role, "indirect");
+});

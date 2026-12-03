@@ -1,9 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  RAW_TO_METERS,
   armJoints,
   armSide,
   armWeights,
+  calfLegWeights,
+  calfMuscleOffset,
+  CALF_FOREFOOT,
+  CALF_STEP_HEIGHT,
   curlFlexionAt,
   elbowFlexionAxis,
   flexionFromLandmarks,
@@ -15,6 +20,38 @@ import {
   squatLegWeights,
   squatQuadAttachmentOffset,
 } from "../dist/body-rig.js";
+
+test("elevación de talones: antepiés fijos y rodillas estables en toda la repetición", () => {
+  const motion = EXERCISE_MOTIONS.calf;
+  const [ballY, ballZ] = CALF_FOREFOOT;
+  for (const side of ["right", "left"]) {
+    const [, ankleY, ankleZ] = legJoints(side).ankle.map((value) => value * RAW_TO_METERS);
+    const dy = ballY - ankleY;
+    const dz = ballZ - ankleZ;
+    for (let t = 0; t < motion.cycle; t += 0.1) {
+      const { calf, legs } = motion.pose(t);
+      const { ankle, kneeFlexion } = legs[side];
+      const [, rise, advance] = calf.translation;
+      assert.equal(kneeFlexion, 0);
+      assert.ok(Math.abs(rise + ankleY + dy * Math.cos(ankle) - dz * Math.sin(ankle) - CALF_STEP_HEIGHT) < 1e-9);
+      assert.ok(Math.abs(advance + ankleZ + dy * Math.sin(ankle) + dz * Math.cos(ankle) - ballZ) < 1e-9);
+    }
+  }
+  assert.ok(motion.pose(0).legs.right.ankle < 0);
+  assert.ok(motion.pose(1.4).legs.right.ankle > 0.5);
+  assert.ok(motion.pose(1.4).calf.contraction > motion.pose(0).calf.contraction);
+  assert.deepEqual(motion.pose(motion.cycle), motion.pose(0));
+});
+
+test("el tendón de Aquiles conserva sus anclajes y el relieve aparece en el vientre muscular", () => {
+  const joints = legJoints("right");
+  const tendon = "Right calcaneal tendon";
+  assert.deepEqual(calfLegWeights([-780, 290, -450], joints, tendon), { shin: 0, foot: 1 });
+  assert.deepEqual(calfLegWeights([-780, 2300, -400], joints, tendon), { shin: 1, foot: 0 });
+  const gastrocnemius = "Medial head of right gastrocnemius";
+  assert.ok(calfMuscleOffset(gastrocnemius, "right", -0.07, 0.33, -0.05)[2] < -0.006);
+  assert.equal(Math.hypot(...calfMuscleOffset(gastrocnemius, "right", -0.07, 0.50, -0.05)), 0);
+});
 
 test("el remo muestra un cambio visible en los flexores del codo y el trapecio ascendente", () => {
   const row = EXERCISE_MOTIONS.row;

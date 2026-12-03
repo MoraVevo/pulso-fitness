@@ -14,6 +14,10 @@ import {
   legJoints,
   legSide,
   legWeights,
+  calfLegWeights,
+  calfMuscleOffset,
+  CALF_FOREFOOT,
+  CALF_STEP_HEIGHT,
   isGirdleMuscle,
   restUpperDir,
   rowBackMuscle,
@@ -121,23 +125,27 @@ function buildSkeleton() {
     const thigh = new THREE.Bone();
     const shin = new THREE.Bone();
     const foot = new THREE.Bone();
+    const toes = new THREE.Bone();
     const patella = new THREE.Bone();
     thigh.name = `${side}-thigh`;
     shin.name = `${side}-shin`;
     foot.name = `${side}-foot`;
+    toes.name = `${side}-toes`;
     patella.name = `${side}-patella`;
     thigh.position.copy(hip);
     shin.position.copy(knee).sub(hip);
     patella.position.copy(shin.position);
     foot.position.copy(ankle).sub(knee);
+    toes.position.set(0, CALF_FOREFOOT[0] - ankle.y, CALF_FOREFOOT[1] - ankle.z);
     root.add(thigh);
     thigh.add(shin, patella);
     shin.add(foot);
+    foot.add(toes);
     legs[side] = {
-      joints, thigh, shin, foot, patella,
+      joints, thigh, shin, foot, toes, patella,
       restThigh: shin.position.clone().normalize(),
       restShin: foot.position.clone().normalize(),
-      index: { torso: 0, thigh: add(thigh), shin: add(shin), foot: add(foot), patella: add(patella) },
+      index: { torso: 0, thigh: add(thigh), shin: add(shin), foot: add(foot), patella: add(patella), toes: add(toes) },
     };
   }
   root.updateMatrixWorld(true);
@@ -327,6 +335,7 @@ async function main() {
   const tinted = []; // { material, name, side, role }
   const backMeshes = [];
   const squatMeshes = [];
+  const calfSkins = [];
   const sources = [];
   gltf.scene.traverse((object) => { if (object.isMesh) sources.push(object); });
   for (const source of sources) {
@@ -342,9 +351,14 @@ async function main() {
     const leg = side ? null : legSide(name, centerX);
     const squatRegion = leg && squatMuscle(name);
     const quadAttachment = squatRegion === "quad";
+    const calfMuscle = squatRegion === "calf";
     if (squatRegion) {
-      addMuscleMorphTargets(geometry, quadAttachment ? [0, 1] : [1], (x, y, z, level) =>
-        level === 0 ? squatQuadAttachmentOffset(legs[leg].joints, x, y, z) : squatMuscleOffset(squatRegion, leg, x, y, z));
+      const targets = quadAttachment ? [0, 1] : calfMuscle ? [1, 2] : [1];
+      addMuscleMorphTargets(geometry, targets, (x, y, z, level) => {
+        if (level === 0) return squatQuadAttachmentOffset(legs[leg].joints, x, y, z);
+        if (level === 2) return calfMuscleOffset(name, leg, x, y, z);
+        return squatMuscleOffset(squatRegion, leg, x, y, z);
+      });
     }
     const material = new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.85, side: THREE.DoubleSide });
     const rowWeights = backMuscle && backMuscle !== "lat";
@@ -361,6 +375,10 @@ async function main() {
       bindSkinAttributes(geometry, defaultSkin);
       if (rowWeights) rowSkin = skinAttributes(geometry, limb, (point) => rowBackWeights(backMuscle, point));
       if (squatRegion) squatSkin = skinAttributes(geometry, limb, (point, joints) => squatLegWeights(point, joints, name));
+      if (leg && geometry.boundingBox.min.y < 0.15) {
+        const calfSkin = skinAttributes(geometry, limb, (point, joints) => calfLegWeights(point, joints, name));
+        calfSkins.push({ geometry, defaultSkin, calfSkin });
+      }
       mesh = new THREE.SkinnedMesh(geometry, material);
       mesh.bind(skeleton, new THREE.Matrix4());
       mesh.frustumCulled = false;
@@ -368,7 +386,7 @@ async function main() {
       mesh = new THREE.Mesh(geometry, material);
     }
     if (backMuscle) backMeshes.push({ mesh, muscle: backMuscle, rowRelief, defaultSkin, rowSkin });
-    if (squatRegion) squatMeshes.push({ mesh, defaultSkin, squatSkin, quadAttachment });
+    if (squatRegion) squatMeshes.push({ mesh, defaultSkin, squatSkin, quadAttachment, calfMuscle });
     tinted.push({ material, name, side: side || leg || meshSide, role: null });
     mesh.name = name;
     body.add(mesh);
@@ -378,6 +396,12 @@ async function main() {
   for (const side of SIDES) addSquatKnee(legs[side]);
   const bench = buildBench();
   const barbell = buildBarbell();
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(0.40, CALF_STEP_HEIGHT, 0.19),
+    new THREE.MeshStandardMaterial({ color: 0x52677e, roughness: 0.9 }),
+  );
+  step.position.set(0, CALF_STEP_HEIGHT / 2, CALF_FOREFOOT[1] + 0.095 - 0.004);
+  scene.add(step);
   body.add(bench, barbell);
   scene.add(body);
 
@@ -426,6 +450,8 @@ async function main() {
   const videoSection = document.getElementById("video-section");
   const rowLayer = document.getElementById("row-layer");
   const showRhomboids = document.getElementById("show-rhomboids");
+  const calfLayer = document.getElementById("calf-layer");
+  const showSoleus = document.getElementById("show-soleus");
   const angleLabels = [...document.querySelectorAll("[data-joint-side]")];
   const exerciseButtons = [...document.querySelectorAll("[data-exercise]")];
 
@@ -442,6 +468,12 @@ async function main() {
   function updateBackLayer() {
     for (const { mesh, muscle } of backMeshes) {
       if (muscle.startsWith("trapezius-")) mesh.visible = rowLayer.hidden || !showRhomboids.checked;
+    }
+  }
+
+  function updateCalfLayer() {
+    for (const { mesh, calfMuscle } of squatMeshes) {
+      if (calfMuscle && /gastrocnemius/i.test(mesh.name)) mesh.visible = calfLayer.hidden || !showSoleus.checked;
     }
   }
 
@@ -482,19 +514,28 @@ async function main() {
     }
     bench.visible = supine;
     barbell.visible = exercise.equipment === "barbell";
+    step.visible = key === "calf";
+    calfLayer.hidden = !step.visible;
     rowLayer.hidden = key !== "row";
     for (const { mesh, defaultSkin, rowSkin } of backMeshes) {
       if (rowSkin) bindSkinAttributes(mesh.geometry, rowLayer.hidden ? defaultSkin : rowSkin);
     }
+    for (const { geometry, defaultSkin, calfSkin } of calfSkins) {
+      bindSkinAttributes(geometry, step.visible ? calfSkin : defaultSkin);
+    }
     for (const { mesh, defaultSkin, squatSkin } of squatMeshes) {
-      bindSkinAttributes(mesh.geometry, key === "squat" ? squatSkin : defaultSkin);
+      if (!step.visible) bindSkinAttributes(mesh.geometry, key === "squat" ? squatSkin : defaultSkin);
       mesh.morphTargetInfluences.fill(0);
     }
     for (const label of angleLabels) {
-      label.textContent = (key === "squat" ? label.dataset.knee : label.dataset.elbow);
+      label.textContent = key === "squat" ? label.dataset.knee : key === "calf" ? label.dataset.ankle : label.dataset.elbow;
     }
     updateBackLayer();
-    for (const side of SIDES) arms[side].dumbbell.visible = !barbell.visible;
+    updateCalfLayer();
+    for (const side of SIDES) {
+      arms[side].dumbbell.visible = !barbell.visible && !step.visible;
+      legs[side].toes.quaternion.identity();
+    }
     for (const { squatKnee } of Object.values(legs)) {
       squatKnee.tendon.visible = key === "squat";
     }
@@ -504,6 +545,7 @@ async function main() {
       // De frente y algo de lado para ver el plano escapular.
       hinge: [new THREE.Vector3(-1.5, 1.55, 2.9), new THREE.Vector3(0, 1.15, 0.15)],
       squat: [new THREE.Vector3(-3.05, 1.45, 2.25), new THREE.Vector3(0, 0.82, 0.02)],
+      calf: [new THREE.Vector3(-1.00, 0.56, -1.32), new THREE.Vector3(0, 0.43, 0.04)],
       standing: [new THREE.Vector3(-1.55, 1.35, 1.75), new THREE.Vector3(0, 1.15, 0.05)],
     };
     [framing.eye, framing.target] = key === "row"
@@ -579,7 +621,7 @@ async function main() {
       else if (entry.role === "stabilizer") entry.material.color.copy(low).lerp(high, 0.22 + 0.13 * activation);
       else entry.material.color.copy(base).lerp(low, 0.6);
     }
-    angleOut[side].textContent = `${Math.round(THREE.MathUtils.radToDeg(lowerBody?.kneeFlexion ?? pose.flexion))}°`;
+    angleOut[side].textContent = `${Math.round(THREE.MathUtils.radToDeg(lowerBody?.angle ?? pose.flexion))}°`;
   };
 
   // Pierna: extensión de cadera y flexión de rodilla sobre el eje lateral (+X
@@ -714,12 +756,21 @@ async function main() {
           mesh.morphTargetInfluences[quadAttachment ? 1 : 0] = pose.legEffort;
         }
       }
+      if (pose.calf) {
+        body.position.set(...pose.calf.translation);
+        for (const { mesh, calfMuscle } of squatMeshes) {
+          if (calfMuscle) mesh.morphTargetInfluences[1] = pose.calf.contraction;
+        }
+      }
       if (pose.bar) barbell.position.set(...pose.bar);
       for (const side of SIDES) {
         const leg = pose.legs?.[side];
-        applyArm(side, pose[side], pose.torso ? { kneeFlexion: leg.kneeFlexion, effort: pose.legEffort } : null, pose.backContraction);
+        const lowerBody = pose.torso ? { angle: leg.kneeFlexion, effort: pose.legEffort }
+          : pose.calf ? { angle: leg.ankle, effort: pose.calf.effort } : null;
+        applyArm(side, pose[side], lowerBody, pose.backContraction);
         if (pose.torso) applySquatLeg(side, leg);
         else applyLeg(side, leg);
+        if (pose.calf) legs[side].toes.quaternion.setFromAxisAngle(xAxisLeg, -leg.ankle);
       }
     }
     controls.update();
@@ -727,12 +778,13 @@ async function main() {
     requestAnimationFrame(tick);
   }
 
-  const fromUrl = { press: "dbBench", laterales: "lateralRaise", remo: "row", sentadilla: "squat" }[new URLSearchParams(location.search).get("ejercicio")];
+  const fromUrl = { press: "dbBench", laterales: "lateralRaise", remo: "row", sentadilla: "squat", pantorrillas: "calf" }[new URLSearchParams(location.search).get("ejercicio")];
   selectExercise(fromUrl || "curl");
   requestAnimationFrame(tick);
 
   exerciseButtons.forEach((button) => button.addEventListener("click", () => selectExercise(button.dataset.exercise)));
   showRhomboids.addEventListener("change", updateBackLayer);
+  showSoleus.addEventListener("change", updateCalfLayer);
 
   scrub.addEventListener("input", () => {
     if (mode === "video") return;
