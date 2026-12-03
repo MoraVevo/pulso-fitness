@@ -411,12 +411,12 @@ export function navyBodyFat({ sex, height, neck, waist, hip }) {
   return Number.isFinite(value) && value > 0 && value < 100 ? Math.round(value * 10) / 10 : null;
 }
 
-// Estimación de 1RM por Epley (kg × (1 + reps/30)), ajustada con el RIR de la
-// serie: fiable hasta ~12 repeticiones efectivas. RIR vacío cuenta como 0 (al
-// fallo), la convención documentada de la app. Fuera de rango devuelve null.
-export const e1RM = (kg, reps, rir = 0) => {
-  const toFailure = reps + (Number.isFinite(rir) ? rir : 0);
-  return kg > 0 && Number.isSafeInteger(reps) && reps > 0 && toFailure <= 12
+// Epley con las repeticiones válidas. Sin RIR se descarta la última,
+// siguiendo la convención de Pulso para una repetición sin recorrido completo.
+export const e1RM = (kg, reps, rir) => {
+  const toFailure = reps + (Number.isFinite(rir) ? rir : -1);
+  return Number.isFinite(kg) && kg > 0 && Number.isSafeInteger(reps) && reps > 0 &&
+    toFailure >= 1 && toFailure <= 12
     ? kg * (1 + toFailure / 30)
     : null;
 };

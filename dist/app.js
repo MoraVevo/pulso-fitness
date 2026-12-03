@@ -1504,12 +1504,12 @@ function exerciseProgress(id) {
   return `${exerciseVideoSummary(id)}<p class="help-text">Mejor 1RM estimado en 8 semanas · <b>${best8 != null ? estimatedLoad(best8, unit) : "—"}</b> ${trendBadge(delta8)}</p><div class="weight-log">${rows
     .map((r) => {
       const series = r.best?.set;
-      const source = series ? `${estimatedLoad(series.kg, unit)} × ${series.reps} reps${Number.isFinite(series.rir) ? ` · RIR ${series.rir}` : ""}` : "";
+      const source = series ? `${estimatedLoad(series.kg, unit)} × ${series.reps} reps · RIR ${Number.isFinite(series.rir) ? series.rir : "—"}` : "";
       const total = `${r.sets.length} ${r.sets.length === 1 ? "serie" : "series"} · ${fmt(sum(r.sets, (t) => t.kg * t.reps))} kg de volumen`;
       return `<div class="history-row"><div><h4>${dateLabel(r.date)}${r.pr ? ' <span class="tag green">PR</span>' : ""}</h4>${source ? `<p>${source}</p>` : ""}<p>${total}</p></div><div class="e1rm-cell"><b>${r.best ? estimatedLoad(r.e1, unit) : "Sin estimación"}</b>${trendBadge(r.delta)}</div></div>`;
     })
     .reverse()
-    .join("")}</div><p class="source-note">El porcentaje compara cada sesión con la anterior que tenga estimación. Epley usa la carga registrada y hasta 12 repeticiones contando las que te quedaban (RIR). Con RIR vacío se estima usando las repeticiones hechas.</p>`;
+    .join("")}</div><p class="source-note">El porcentaje compara cada sesión con la anterior que tenga estimación. Para el 1RM, RIR 0 usa todas las repeticiones registradas, RIR positivo suma las que te quedaban y RIR vacío descarta la última. Epley admite hasta 12 repeticiones después del ajuste.</p>`;
 }
 const PATTERN_CHIPS = [
   ["push", "Empuje"],
@@ -1585,7 +1585,7 @@ function patternExplorer() {
   const methodNote = `<p class="source-note">${
     progressPattern === "cardio"
       ? 'Referencia de la OMS (2020) para adultos: 150–300 min semanales de actividad moderada. Las kcal activas se estiman con el Compendio de Actividades Físicas 2024. Las semanas sin registros no cuentan como cero. <a href="https://www.who.int/publications/i/item/9789240015128" target="_blank" rel="noopener">Directrices de la OMS</a> · <a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio 2024</a>.'
-      : 'Las series efectivas son las hechas con RIR ≤ 3 (un RIR vacío cuenta como 0, al fallo), la forma habitual de contar la dosis semanal en la literatura de fuerza. El 1RM estimado usa la fórmula de Epley y admite hasta 12 repeticiones incluyendo el RIR. Las semanas sin registros no cuentan como cero. <a href="https://pubmed.ncbi.nlm.nih.gov/28755134/" target="_blank" rel="noopener">Dosis semanal de series (Schoenfeld et al., 2017)</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/" target="_blank" rel="noopener">Repeticiones y %1RM (Nuzzo et al., 2023)</a>.'
+      : 'Las series efectivas son las hechas con RIR ≤ 3. Para ese conteo, un RIR vacío cuenta como 0. Para el 1RM estimado, un RIR vacío descarta la última repetición. Epley admite hasta 12 repeticiones después del ajuste. Las semanas sin registros no cuentan como cero. <a href="https://pubmed.ncbi.nlm.nih.gov/28755134/" target="_blank" rel="noopener">Dosis semanal de series (Schoenfeld et al., 2017)</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/" target="_blank" rel="noopener">Repeticiones y %1RM (Nuzzo et al., 2023)</a>.'
   }</p>`;
   if (progressPattern === "cardio") {
     const perWeek = data.summary.minutes.last4 / 4;
@@ -2409,7 +2409,7 @@ const LLM_GUIDE = `Actúa como el analista de mi diario Pulso, donde registro mi
 
 CÓMO LEER LOS DATOS
 - "perfil" y "objetivos": mis datos y metas configuradas. Las metas de peso y entrenamiento son configurables.
-- "entrenamiento": mis sesiones y sus series completadas (kg × reps). "rir" son las repeticiones que creo me quedaban al terminar la serie: 0 indica que anoté ninguna en reserva (al fallo); null indica que no lo anoté. Pulso cuenta el RIR vacío como 0 en sus cálculos, pero no lo interpretes como un fallo confirmado. El volumen es kg × reps.
+- "entrenamiento": mis sesiones y sus series completadas (kg × reps). "rir" son las repeticiones que creo me quedaban al terminar la serie. 0 indica ninguna en reserva y null indica que no lo anoté. Para el promedio de RIR y el conteo de series efectivas, Pulso trata el RIR vacío como 0. Para el 1RM estimado, descarta la última repetición si el RIR está vacío. El volumen es kg × reps registradas.
 - "cardio": minutos y kcal activas estimadas con MET de referencia o introducidas por mí desde un dispositivo; no son una medición individual.
 - "analisisVideo": medidas estimadas desde la posición detectada de mi cuerpo (rodilla en sentadilla, codo en press): repeticiones, ROM medio en grados, tiempos de fase y velocidad aproximada de subida. Son referencias de registro, no una evaluación de mi técnica.
 - "peso": mis pesajes; la tendencia importa más que un día puntual.

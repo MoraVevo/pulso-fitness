@@ -448,8 +448,12 @@ test("routinePlan deja las copias sin notas ni sensación del día", () => {
 });
 
 test('e1RM: Epley puro y ajustado por RIR, con límite de fiabilidad', () => {
-  assert.ok(Math.abs(e1RM(100, 8) - 100 * (1 + 8 / 30)) < 1e-9);
-  assert.ok(Math.abs(e1RM(100, 6, 2) - e1RM(100, 8)) < 1e-9);
+  assert.ok(Math.abs(e1RM(100, 8, 0) - 100 * (1 + 8 / 30)) < 1e-9);
+  assert.ok(Math.abs(e1RM(100, 6, 2) - e1RM(100, 8, 0)) < 1e-9);
+  for (const missing of ["", "-", "—", null, undefined]) {
+    assert.equal(e1RM(100, 8, missing), e1RM(100, 7, 0));
+    assert.equal(e1RM(100, 1, missing), null);
+  }
   assert.equal(e1RM(0, 5), null);
   assert.equal(e1RM(60, ''), null);
   assert.equal(e1RM(100, 10, 5), null);
@@ -457,7 +461,7 @@ test('e1RM: Epley puro y ajustado por RIR, con límite de fiabilidad', () => {
 });
 
 test('el 1RM estimado compara distintas repeticiones y carga usando la mejor serie válida', () => {
-  const first = { kg: 20, reps: 10, rir: "", done: true };
+  const first = { kg: 20, reps: 10, rir: 0, done: true };
   const next = { kg: 24, reps: 8, rir: 0, done: true };
   const best = bestEstimatedSet([next, { kg: 26, reps: 4, done: true }, { kg: 30, reps: 15, done: true },
     { kg: 100, reps: 5, done: false }]);
