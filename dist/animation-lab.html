@@ -49,6 +49,7 @@
           <button type="button" class="btn small" data-exercise="dbBench" aria-pressed="false">Press con mancuernas</button>
           <button type="button" class="btn small" data-exercise="lateralRaise" aria-pressed="false">Elevaciones laterales</button>
           <button type="button" class="btn small" data-exercise="row" aria-pressed="false">Remo con barra</button>
+          <button type="button" class="btn small" data-exercise="squat" aria-pressed="false">Sentadilla con barra</button>
           <button type="button" class="btn small" id="toggle-play">Pausar</button>
         </div>
         <label class="lab-file">Fase del movimiento
@@ -67,8 +68,8 @@
         <div class="lab-video" id="video-box" hidden></div>
         </div>
         <div class="lab-readout">
-          <div><small>Codo derecho</small><strong id="angle-right">0°</strong></div>
-          <div><small>Codo izquierdo</small><strong id="angle-left">0°</strong></div>
+          <div><small data-joint-side data-elbow="Codo derecho" data-knee="Rodilla derecha">Codo derecho</small><strong id="angle-right">0°</strong></div>
+          <div><small data-joint-side data-elbow="Codo izquierdo" data-knee="Rodilla izquierda">Codo izquierdo</small><strong id="angle-left">0°</strong></div>
         </div>
         <p><small>El video se procesa en tu dispositivo y no se sube a ningún servidor.</small></p>
       </aside>

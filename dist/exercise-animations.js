@@ -6,6 +6,7 @@ export const exerciseAnimations = {
   "dumbbell-press": "press",
   lateral: "laterales",
   row: "remo",
+  squat: "sentadilla",
 };
 
 // URL del laboratorio en modo incrustado (solo el modelo, sin panel), o null.
@@ -14,11 +15,16 @@ export function animationUrl(exerciseId) {
   return key ? `animation-lab.html?ejercicio=${encodeURIComponent(key)}&embed=1` : null;
 }
 
-// Los ejercicios con animación van primero; dentro de cada grupo se respeta el
-// orden recibido (directos antes que indirectos).
+function animationPriority({ exercise, role }) {
+  if (exercise.id === "squat") return role === "direct" ? 2 : 0;
+  return Number(Boolean(exerciseAnimations[exercise.id]));
+}
+
+// La sentadilla encabeza las regiones que trabaja directamente. Entre
+// ejercicios de igual prioridad se conserva el orden de la lista.
 export function animatedFirst(matches) {
   return matches
-    .map((match, index) => ({ match, index, animated: Boolean(exerciseAnimations[match.exercise.id]) }))
-    .sort((a, b) => (b.animated - a.animated) || (a.index - b.index))
+    .map((match, index) => ({ match, index, priority: animationPriority(match) }))
+    .sort((a, b) => (b.priority - a.priority) || (a.index - b.index))
     .map(({ match }) => match);
 }

@@ -4,6 +4,7 @@ import { exercises } from "../dist/exercises.js";
 import { exercisesForMuscleRegion } from "../dist/muscle-exercises.js";
 import { exerciseAnimations, animationUrl, animatedFirst } from "../dist/exercise-animations.js";
 import { EXERCISE_MOTIONS } from "../dist/body-rig.js";
+import { muscleInfo } from "../dist/muscle-selection.js";
 import fs from "node:fs";
 
 test("cada animación apunta a un ejercicio del catálogo y a un ejercicio del laboratorio", () => {
@@ -19,6 +20,7 @@ test("cada animación apunta a un ejercicio del catálogo y a un ejercicio del l
 
 test("animationUrl abre el laboratorio incrustado o devuelve null", () => {
   assert.equal(animationUrl("lateral"), "animation-lab.html?ejercicio=laterales&embed=1");
+  assert.equal(animationUrl("squat"), "animation-lab.html?ejercicio=sentadilla&embed=1");
   assert.equal(animationUrl("cable-lateral"), null);
 });
 
@@ -42,5 +44,27 @@ test("en la espalda, el remo con barra encabeza la lista", () => {
   for (const region of ["lats", "rhomboids", "teres-major"]) {
     const list = animatedFirst(exercisesForMuscleRegion("Espalda", region));
     assert.equal(list[0].exercise.id, "row", region);
+  }
+});
+
+test("la sentadilla abre la lista al seleccionar cada músculo que trabaja directamente", () => {
+  for (const mesh of ["Left rectus femoris", "Left vastus lateralis", "Left vastus medialis",
+    "Left vastus intermedius", "Left gluteus maximus", "Left adductor magnus"]) {
+    const { group, region } = muscleInfo(mesh, {});
+    const [first] = animatedFirst(exercisesForMuscleRegion(group, region));
+    assert.equal(first.exercise.id, "squat", mesh);
+    assert.equal(first.role, "direct", mesh);
+  }
+  const matches = [{ exercise: { id: "lateral" }, role: "direct" }, { exercise: { id: "squat" }, role: "direct" }];
+  assert.equal(animatedFirst(matches)[0].exercise.id, "squat");
+});
+
+test("la sentadilla conserva su lugar como indirecta en sóleo y lumbares", () => {
+  for (const [group, region] of [["Pantorrillas", "soleus"], ["Espalda", "erectors"]]) {
+    const list = animatedFirst(exercisesForMuscleRegion(group, region));
+    const squatIndex = list.findIndex(({ exercise }) => exercise.id === "squat");
+    assert.ok(squatIndex > 0);
+    assert.equal(list[squatIndex].role, "indirect");
+    assert.ok(list.slice(0, squatIndex).some(({ role }) => role === "direct"));
   }
 });

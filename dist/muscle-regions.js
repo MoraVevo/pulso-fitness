@@ -54,6 +54,9 @@ assign("extension", "Cuádriceps", ids("Cuádriceps"));
 // sEMG registra el recto femoral en prensa y zancadas; la clasificación
 // de la serie es una convención de registro, no una medida de estímulo.
 assign("squat front-squat goblet-squat hack-squat legpress lunge bulgarian step-up", "Cuádriceps", ids("Cuádriceps"));
+assign("squat", "Aductores", ["adductor-magnus"]);
+assign("squat", "Espalda", [], ["erectors"]);
+assign("squat", "Pantorrillas", [], ["soleus"]);
 assign("reverse-crunch bicycle-crunch sit-up machine-crunch", "Core", ["abs"], ["obliques"]);
 assign("dead-bug pallof-press", "Core", ["abs", "obliques"], ["transverse"]);
 assign("back-extension", "Espalda", ["erectors"]);

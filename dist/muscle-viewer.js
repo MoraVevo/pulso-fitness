@@ -10,7 +10,6 @@ import { animatedFirst, animationUrl } from "./exercise-animations.js";
 const html = (value) => String(value ?? "").replace(/[&<>\"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
 
 function showExercises(info, onBack) {
-  // Los ejercicios con animación 3D propia aparecen primero.
   const matches = animatedFirst(exercisesForMuscleRegion(info.group, info.region));
   const dialog = document.createElement("dialog");
   dialog.className = "muscle-exercise-dialog";

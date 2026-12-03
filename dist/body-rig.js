@@ -416,17 +416,15 @@ function rowHeightAt(seconds) {
   return 1 - ease((t - 1.45) / 1.95);
 }
 
-function rowArmPose(side, bar, height) {
+function gripArmPose(side, bar, gripWidth, handPitch, shoulderOffset, pole) {
   const sign = side === "right" ? -1 : 1;
   const joints = armJoints(side);
-  const shoulderOffset = rowShoulderOffset(side, height);
   const shoulder = joints.shoulder.map((value, i) => value * RAW_TO_METERS + shoulderOffset[i]);
   const upperLength = Math.hypot(...sub(joints.elbow, joints.shoulder)) * RAW_TO_METERS;
   const foreLength = Math.hypot(...sub(joints.wrist, joints.elbow)) * RAW_TO_METERS;
-  const grip = [sign * ROW_GRIP_WIDTH / 2, bar[1], bar[2]];
+  const grip = [sign * gripWidth / 2, bar[1], bar[2]];
   // La mano conserva el agarre prono. El eje de la barra coincide con X
   // y el centro de la palma queda un poco más allá de la muñeca.
-  const handPitch = lerp(-0.93, -1.22, height);
   const c = Math.cos(handPitch), s = Math.sin(handPitch);
   const wrist = sub(grip, [sign * 0.006, -0.062 * c - 0.022 * s, -0.062 * s + 0.022 * c]);
 
@@ -435,7 +433,6 @@ function rowArmPose(side, bar, height) {
   const reach = sub(wrist, shoulder);
   const distance = Math.hypot(...reach);
   const axis = unit(reach);
-  const pole = [sign * 0.24, -1, -0.55];
   const bend = unit(pole.map((v, i) => v - dot(pole, axis) * axis[i]));
   const projection = (upperLength ** 2 - foreLength ** 2 + distance ** 2) / (2 * distance);
   const offset = Math.sqrt(Math.max(0, upperLength ** 2 - projection ** 2));
@@ -448,8 +445,133 @@ function rowArmPose(side, bar, height) {
     shoulderOffset,
     handPitch,
     flexion: Math.acos(Math.min(1, Math.max(-1, dot(upperDir, foreDir)))),
-    activation: 0.3 + 0.7 * height,
   };
+}
+
+function rowArmPose(side, bar, height) {
+  const sign = side === "right" ? -1 : 1;
+  const arm = gripArmPose(side, bar, ROW_GRIP_WIDTH, lerp(-0.93, -1.22, height),
+    rowShoulderOffset(side, height), [sign * 0.24, -1, -0.55]);
+  return { ...arm, activation: 0.3 + 0.7 * height };
+}
+
+const SQUAT_CYCLE = 4.2;
+const SQUAT_BAR = [0, 1.444, -0.076];
+const SQUAT_GRIP_WIDTH = 0.68;
+
+function squatLegPose(side, depth) {
+  const sign = side === "right" ? -1 : 1;
+  const joints = legJoints(side);
+  const thighLength = Math.hypot(...sub(joints.knee, joints.hip)) * RAW_TO_METERS;
+  const shinLength = Math.hypot(...sub(joints.ankle, joints.knee)) * RAW_TO_METERS;
+  const ankle = [sign * 0.157, joints.ankle[1] * RAW_TO_METERS, -0.01];
+  const kneeOut = lerp(0.003, 0.043, depth);
+  const shinPitch = lerp(0.054, 0.52, depth);
+  const shinSagittal = Math.sqrt(shinLength ** 2 - kneeOut ** 2);
+  const knee = [
+    ankle[0] + sign * kneeOut,
+    ankle[1] + shinSagittal * Math.cos(shinPitch),
+    ankle[2] + shinSagittal * Math.sin(shinPitch),
+  ];
+  const hipX = joints.hip[0] * RAW_TO_METERS;
+  const thighPitch = lerp(0.05, 1.63, depth);
+  const thighSagittal = Math.sqrt(thighLength ** 2 - (knee[0] - hipX) ** 2);
+  const hip = [hipX, knee[1] + thighSagittal * Math.cos(thighPitch), knee[2] - thighSagittal * Math.sin(thighPitch)];
+  const thighDir = unit(sub(knee, hip));
+  const shinDir = unit(sub(ankle, knee));
+  return {
+    hip, knee, ankle, thighDir, shinDir,
+    footYaw: sign * 0.20,
+    kneeFlexion: Math.acos(Math.min(1, Math.max(-1, dot(thighDir, shinDir)))),
+  };
+}
+
+export function squatMuscle(meshName) {
+  if (/vastus|rectus femoris/i.test(meshName)) return "quad";
+  if (/gluteus maximus/i.test(meshName)) return "glute";
+  if (/adductor magnus/i.test(meshName)) return "adductor";
+  if (/soleus|gastrocnemius/i.test(meshName)) return "calf";
+  return null;
+}
+
+export function squatLegWeights(point, joints, meshName) {
+  const [x, y] = point;
+  const muscle = squatMuscle(meshName);
+  if (muscle === "quad") {
+    // Los vastos nacen en el fémur. El recto femoral también cruza la cadera.
+    const torso = /rectus femoris/i.test(meshName) ? smoothstep(8350, 9350, y) : 0;
+    const patella = (1 - torso) * (1 - smoothstep(joints.knee[1] - 250, joints.knee[1] + 520, y));
+    return { torso, thigh: 1 - torso - patella, patella };
+  }
+  if (muscle === "adductor") {
+    // La inserción distal está en el fémur, incluso en el lado medial.
+    const thigh = 1 - smoothstep(7100, 8500, y);
+    return { torso: 1 - thigh, thigh };
+  }
+  if (muscle === "glute") {
+    const lateral = smoothstep(300, 1090, Math.abs(x));
+    const thigh = 1 - smoothstep(lerp(7700, 8230, lateral), lerp(8700, 9250, lateral), y);
+    return { torso: 1 - thigh, thigh };
+  }
+  if (muscle === "calf") {
+    const thigh = /gastrocnemius/i.test(meshName) ? smoothstep(joints.knee[1] - 420, joints.knee[1] + 360, y) : 0;
+    return { thigh, shin: 1 - thigh };
+  }
+  return legWeights(point, joints);
+}
+
+// Los extremos distales del GLB se superponen bajo la rótula en reposo.
+// En la sentadilla llevamos los cuatro extremos a la huella común,
+// dejando la forma y el volumen originales por encima del tendón.
+export function squatQuadAttachmentOffset(joints, x, y, z) {
+  const [kneeX, kneeY, kneeZ] = joints.knee.map((coordinate) => coordinate * RAW_TO_METERS);
+  const relativeY = y - kneeY;
+  const attachment = 1 - smoothstep(-0.029, 0.047, relativeY);
+  const targetY = kneeY - 0.010 + 0.28 * (relativeY + 0.073);
+  const targetZ = kneeZ + 0.046 + 0.25 * (z - kneeZ - 0.034);
+  return [
+    attachment * (kneeX - x) * 0.60,
+    attachment * (targetY - y),
+    attachment * (targetZ - z),
+  ];
+}
+
+// Relieve de los vientres entre inserciones, en metros del GLB.
+export function squatMuscleOffset(muscle, side, x, y, z) {
+  const sign = side === "right" ? -1 : 1;
+  if (muscle === "quad") {
+    const belly = smoothstep(0.45, 0.61, y) * (1 - smoothstep(0.69, 0.85, y));
+    return [sign * belly * 0.003 * smoothstep(0.095, 0.143, Math.abs(x)), 0,
+      belly * 0.008 * smoothstep(0.012, 0.066, z)];
+  }
+  if (muscle === "glute") {
+    const belly = smoothstep(0.77, 0.84, y) * (1 - smoothstep(0.91, 0.99, y));
+    return [0, 0, -belly * 0.010 * smoothstep(0.024, 0.08, Math.abs(x)) * (1 - smoothstep(-0.09, -0.025, z))];
+  }
+  if (muscle === "adductor") {
+    const belly = smoothstep(0.49, 0.58, y) * (1 - smoothstep(0.74, 0.84, y));
+    return [-sign * 0.004 * belly * (1 - smoothstep(0.035, 0.08, Math.abs(x))), 0, 0];
+  }
+  const belly = smoothstep(0.20, 0.27, y) * (1 - smoothstep(0.39, 0.48, y));
+  return [0, 0, -belly * 0.006 * (1 - smoothstep(-0.066, -0.018, z))];
+}
+
+function squatPose(seconds) {
+  const t = ((seconds % SQUAT_CYCLE) + SQUAT_CYCLE) % SQUAT_CYCLE;
+  const depth = t < 2.2 ? ease((t - 0.2) / 1.75) : 1 - ease((t - 2.2) / 1.65);
+  const legs = { right: squatLegPose("right", depth), left: squatLegPose("left", depth) };
+  const hip = [0, legs.left.hip[1], legs.left.hip[2]];
+  const barFromHip = sub(SQUAT_BAR, [0, RIGHT_LEG.hip[1] * RAW_TO_METERS, RIGHT_LEG.hip[2] * RAW_TO_METERS]);
+  // Mantiene la barra cerca del mediopié mientras la cadera baja y retrocede.
+  const barZ = lerp(0.015, 0.037, depth);
+  const lean = Math.asin((barZ - hip[2]) / Math.hypot(barFromHip[1], barFromHip[2]))
+    - Math.atan2(barFromHip[2], barFromHip[1]);
+  const arm = (side) => {
+    const sign = side === "right" ? -1 : 1;
+    return { ...gripArmPose(side, SQUAT_BAR, SQUAT_GRIP_WIDTH, 3.40, [0, 0, 0], [sign * 0.55, -1, -0.45]), activation: 0.28 };
+  };
+  const legEffort = 0.20 + 0.48 * depth + (t >= 2.2 ? 0.28 * Math.sin(Math.PI * depth) : 0.08 * depth);
+  return { right: arm("right"), left: arm("left"), legs, bar: SQUAT_BAR, torso: { hip, lean }, legEffort };
 }
 
 export const EXERCISE_MOTIONS = {
@@ -532,5 +654,16 @@ export const EXERCISE_MOTIONS = {
         backContraction: height,
       };
     },
+  },
+  squat: {
+    label: "Sentadilla con barra",
+    cycle: SQUAT_CYCLE,
+    posture: "squat",
+    equipment: "barbell",
+    primary: /vastus|rectus femoris|gluteus maximus|adductor magnus/i,
+    secondary: /soleus|gastrocnemius|biceps femoris|semitendinosus|semimembranosus/i,
+    stabilizers: /gluteus medius|erector spinae|longissimus|iliocostalis|multifidus|trapezius|rectus abdominis|oblique/i,
+    videoDriven: false,
+    pose: squatPose,
   },
 };

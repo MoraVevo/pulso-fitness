@@ -130,7 +130,7 @@ const rows = [
   ["pullup", "Dominadas", "Peso corporal", ["Espalda"], ["Bíceps"]],
   ["chinup", "Dominadas supinas", "Peso corporal", ["Espalda"], ["Bíceps"]],
   ["pullover", "Pullover en polea", "Polea", ["Espalda"], ["Pecho"]],
-  ["squat", "Sentadilla con barra", "Barra", ["Cuádriceps", "Glúteos"], []],
+  ["squat", "Sentadilla con barra", "Barra", ["Cuádriceps", "Glúteos", "Aductores"], ["Espalda", "Pantorrillas"]],
   ["front-squat", "Sentadilla frontal", "Barra", ["Cuádriceps"], ["Glúteos"]],
   [
     "goblet-squat",

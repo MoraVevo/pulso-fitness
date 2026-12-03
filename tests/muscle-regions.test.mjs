@@ -10,6 +10,15 @@ const session = (id, count, extra = {}, date = "2026-10-22") => ({
     muscle: "Deltoides", sets: Array.from({ length: count }, () => ({ kg: 10, reps: 10, rir: 2, done: true })), ...extra }],
 });
 
+test("sentadilla con barra registra aductor mayor directo y sóleo y erectores indirectos", () => {
+  const stats = trainingStats([session("squat", 2)], "2026-10-22");
+  assert.equal(stats.muscleBreakdown.Aductores.regions["adductor-magnus"].direct, 2);
+  assert.equal(stats.muscleBreakdown.Pantorrillas.regions.soleus.indirect, 2);
+  assert.equal(stats.muscleBreakdown.Espalda.regions.erectors.indirect, 2);
+  assert.equal(stats.muscleBreakdown.Cuádriceps.direct, 2);
+  assert.equal(stats.muscleBreakdown.Glúteos.regions["glute-max"].direct, 2);
+});
+
 test("prensa y zancadas incluyen recto femoral sin modificar registros personalizados", () => {
   for (const id of ["legpress", "lunge", "bulgarian"]) {
     const entry = exercises.find((exercise) => exercise.id === id);

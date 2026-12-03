@@ -11,6 +11,8 @@ import {
   rowBackMuscle,
   rowBackOffset,
   rowBackWeights,
+  squatLegWeights,
+  squatQuadAttachmentOffset,
 } from "../dist/body-rig.js";
 
 test("armSide reconoce músculos del brazo y descarta los de la pierna", () => {
@@ -292,4 +294,54 @@ test("remo con barra: sube hacia el abdomen y vuelve a la extensión", () => {
   assert.ok(bottom.bar[2] - top.bar[2] > 0.3);
   assert.deepEqual(row.pose(1.45), top);
   assert.deepEqual(row.pose(row.cycle), bottom);
+});
+
+test("sentadilla: ambas plantas conservan su posición y los segmentos su longitud", () => {
+  const squat = EXERCISE_MOTIONS.squat;
+  const start = squat.pose(0);
+  const bottom = squat.pose(squat.cycle / 2);
+  const distance = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
+  for (let frame = 0; frame <= 120; frame += 1) {
+    const pose = squat.pose(squat.cycle * frame / 120);
+    for (const side of ["right", "left"]) {
+      const { hip, knee, ankle, footYaw } = pose.legs[side];
+      const rest = legJoints(side);
+      assert.deepEqual(ankle, start.legs[side].ankle);
+      assert.equal(footYaw, start.legs[side].footYaw);
+      assert.ok(Math.abs(distance(hip, knee) - distance(rest.hip, rest.knee) / 10000) < 1e-9);
+      assert.ok(Math.abs(distance(knee, ankle) - distance(rest.knee, rest.ankle) / 10000) < 1e-9);
+    }
+    const { hip, lean } = pose.torso;
+    const barZ = hip[2] + (pose.bar[1] - 0.885) * Math.sin(lean) + (pose.bar[2] - 0.005) * Math.cos(lean);
+    assert.ok(barZ >= 0.015 - 1e-9 && barZ <= 0.037 + 1e-9);
+  }
+  assert.ok(deg(start.legs.left.kneeFlexion) < 15);
+  assert.ok(deg(bottom.legs.left.kneeFlexion) > 115);
+  assert.ok(bottom.legs.left.hip[1] < bottom.legs.left.knee[1]);
+  assert.deepEqual(squat.pose(squat.cycle), start);
+});
+
+test("sentadilla: separa inserciones del cuádriceps, aductor mayor y pantorrilla", () => {
+  const joints = legJoints("left");
+  assert.equal(squatLegWeights([1000, 6450, 450], joints, "Left vastus lateralis").thigh, 1);
+  assert.equal(squatLegWeights([850, 4180, 500], joints, "Left vastus lateralis").patella, 1);
+  assert.equal(squatLegWeights([900, 9450, 500], joints, "Left rectus femoris").torso, 1);
+  assert.equal(squatLegWeights([180, 4800, 0], joints, "Left adductor magnus").thigh, 1);
+  assert.equal(squatLegWeights([300, 8550, 0], joints, "Left adductor magnus").torso, 1);
+  assert.equal(squatLegWeights([900, 5020, -250], joints, "Left gastrocnemius").thigh, 1);
+  assert.equal(squatLegWeights([900, 4000, -250], joints, "Left soleus").shin, 1);
+});
+
+test("sentadilla: las puntas de las cuatro porciones convergen en la huella patelar", () => {
+  const left = legJoints("left");
+  const right = legJoints("right");
+  // Vértices distales del recto femoral, vasto lateral, medial e intermedio.
+  for (const [x, y, z] of [[0.084, 0.392, 0.025], [0.086, 0.395, 0.027], [0.087, 0.418, 0.031], [0.086, 0.421, 0.032]]) {
+    const [dx, dy, dz] = squatQuadAttachmentOffset(left, x, y, z);
+    assert.ok(Math.abs(x + dx - 0.075) < 0.006);
+    assert.ok(y + dy >= 0.455 && y + dy < 0.465);
+    assert.ok(z + dz > 0.040 && z + dz < 0.044);
+    assert.deepEqual(squatQuadAttachmentOffset(right, -x, y, z), [-dx, dy, dz]);
+  }
+  assert.ok(squatQuadAttachmentOffset(left, 0.12, 0.63, 0.06).every((value) => value === 0));
 });
