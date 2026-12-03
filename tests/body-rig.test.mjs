@@ -21,7 +21,7 @@ import {
   squatQuadAttachmentOffset,
 } from "../dist/body-rig.js";
 
-test("elevación de talones: antepiés fijos y rodillas estables en toda la repetición", () => {
+test("elevación de talones: parciales de abajo con antepiés fijos y rodillas estables", () => {
   const motion = EXERCISE_MOTIONS.calf;
   const [ballY, ballZ] = CALF_FOREFOOT;
   for (const side of ["right", "left"]) {
@@ -33,13 +33,15 @@ test("elevación de talones: antepiés fijos y rodillas estables en toda la repe
       const { ankle, kneeFlexion } = legs[side];
       const [, rise, advance] = calf.translation;
       assert.equal(kneeFlexion, 0);
+      assert.ok(ankle >= -25 * Math.PI / 180 && ankle <= 0);
       assert.ok(Math.abs(rise + ankleY + dy * Math.cos(ankle) - dz * Math.sin(ankle) - CALF_STEP_HEIGHT) < 1e-9);
       assert.ok(Math.abs(advance + ankleZ + dy * Math.sin(ankle) + dz * Math.cos(ankle) - ballZ) < 1e-9);
     }
   }
-  assert.ok(motion.pose(0).legs.right.ankle < 0);
-  assert.ok(motion.pose(1.4).legs.right.ankle > 0.5);
-  assert.ok(motion.pose(1.4).calf.contraction > motion.pose(0).calf.contraction);
+  assert.ok(Math.abs(motion.pose(0).legs.right.ankle + 25 * Math.PI / 180) < 1e-9);
+  assert.equal(motion.pose(1.5).legs.right.ankle, 0);
+  assert.ok(motion.pose(0).calf.contraction < 0);
+  assert.ok(motion.pose(1.5).calf.contraction > 0);
   assert.deepEqual(motion.pose(motion.cycle), motion.pose(0));
 });
 

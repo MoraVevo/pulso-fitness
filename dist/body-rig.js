@@ -620,8 +620,9 @@ export function calfMuscleOffset(meshName, side, x, y, z) {
 
 function calfPose(seconds) {
   const t = ((seconds % CALF_CYCLE) + CALF_CYCLE) % CALF_CYCLE;
-  const height = t < 1.7 ? ease((t - 0.18) / 1.18) : 1 - ease((t - 1.7) / 1.88);
-  const ankle = lerp(-0.18, 0.52, height);
+  const height = t < 1.55 ? ease((t - 0.28) / 1.12) : 1 - ease((t - 1.55) / 1.90);
+  // Parciales en posición alargada: de 25° de dorsiflexión a neutro.
+  const ankle = lerp(-25 * Math.PI / 180, 0, height);
   const [ballY, ballZ] = CALF_FOREFOOT;
   const dy = ballY - RIGHT_LEG.ankle[1] * RAW_TO_METERS;
   const dz = ballZ - RIGHT_LEG.ankle[2] * RAW_TO_METERS;
@@ -635,7 +636,7 @@ function calfPose(seconds) {
   const arm = { flexion: 0.08, activation: 0 };
   return {
     right: arm, left: arm, legs: { right: leg, left: leg },
-    calf: { translation, contraction: height, effort: 0.30 + 0.62 * height },
+    calf: { translation, contraction: lerp(-0.28, 0.35, height), effort: lerp(0.48, 0.65, height) },
   };
 }
 
