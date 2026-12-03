@@ -3644,6 +3644,13 @@ dialog:has(.routine-builder) > .modal-header {
 .muscle-video-link::after { content: ""; position: absolute; inset: 0; }
 .muscle-exercise-card:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .muscle-video-missing { color: var(--muted); font-size: 11px; }
+.muscle-exercise-animation { position: relative; aspect-ratio: 4 / 3; }
+.muscle-exercise-animation .muscle-exercise-art { grid-area: 1 / 1; }
+.muscle-animation-play { grid-area: 1 / 1; align-self: end; margin-bottom: 10px; box-shadow: 0 4px 14px #19253b26; }
+.muscle-animation-play::after { content: ""; position: absolute; inset: 0; }
+.muscle-exercise-animation.is-playing { display: block; background: linear-gradient(180deg, #f4f6f9, #dde3ea); }
+.muscle-animation-frame { display: block; width: 100%; height: 100%; border: 0; }
+.muscle-exercise-badge { display: inline-block; padding: 3px 7px; border-radius: 999px; color: #8a2430; background: #fbe9eb; font-size: 10px; font-weight: 700; }
 .muscle-exercise-empty { padding: 24px 12px; text-align: center; color: var(--ink); }
 .muscle-exercise-empty p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 @media (max-width: 520px) {

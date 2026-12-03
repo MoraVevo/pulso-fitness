@@ -8,6 +8,9 @@ import {
   elbowFlexionAxis,
   flexionFromLandmarks,
   MAX_ELBOW_FLEXION,
+  rowBackMuscle,
+  rowBackOffset,
+  rowBackWeights,
 } from "../dist/body-rig.js";
 
 test("armSide reconoce músculos del brazo y descarta los de la pierna", () => {
@@ -214,4 +217,79 @@ test("inclinación: las piernas compensan para quedar verticales y el pie plano"
   const net = LATERAL_RAISE.lean + legs.extension + legs.kneeFlexion + legs.ankle;
   assert.ok(Math.abs(net) < 1e-9);
   assert.ok(deg(LATERAL_RAISE.lean) > 8 && deg(LATERAL_RAISE.lean) < 20);
+});
+
+test("remo con barra: ambas manos conservan el agarre durante el ciclo", () => {
+  const row = EXERCISE_MOTIONS.row;
+  for (let frame = 0; frame <= 120; frame += 1) {
+    const pose = row.pose(row.cycle * frame / 120);
+    for (const side of ["right", "left"]) {
+      const { shoulder, elbow, wrist } = armJoints(side);
+      const { upperDir, foreDir, handPitch, shoulderOffset } = pose[side];
+      const upperLength = Math.hypot(...elbow.map((v, i) => v - shoulder[i])) / 10000;
+      const foreLength = Math.hypot(...wrist.map((v, i) => v - elbow[i])) / 10000;
+      const wristPosition = shoulder.map((v, i) => v / 10000 + shoulderOffset[i] + upperDir[i] * upperLength + foreDir[i] * foreLength);
+      const c = Math.cos(handPitch), s = Math.sin(handPitch);
+      const sign = side === "right" ? -1 : 1;
+      assert.ok(Math.abs(wristPosition[0] + sign * 0.006 - sign * 0.26) < 1e-9);
+      assert.ok(Math.abs(wristPosition[1] - 0.062 * c - 0.022 * s - pose.bar[1]) < 1e-9);
+      assert.ok(Math.abs(wristPosition[2] - 0.062 * s + 0.022 * c - pose.bar[2]) < 1e-9);
+    }
+  }
+});
+
+test("remo con barra: el hombro se retrae y la espalda se acorta con sus anclajes fijos", () => {
+  const row = EXERCISE_MOTIONS.row;
+  const bottom = row.pose(0);
+  const top = row.pose(1.2);
+  assert.ok(top.left.shoulderOffset[0] < bottom.left.shoulderOffset[0]);
+  assert.ok(top.left.shoulderOffset[2] < bottom.left.shoulderOffset[2]);
+
+  const lowerBack = rowBackOffset("lat", "left", 0.03, 0.98, -0.085, top.backContraction);
+  assert.ok(lowerBack.every((value) => value === 0));
+  for (const muscle of ["trapezius-upper", "trapezius-middle", "trapezius-lower", "rhomboid"]) {
+    assert.equal(rowBackWeights(muscle, [40, 14000]).torso, 1);
+    const lateral = muscle === "rhomboid" ? 750 : 1300;
+    assert.equal(rowBackWeights(muscle, [lateral, 14190]).scapula, 1);
+    assert.equal(rowBackWeights(muscle, [-lateral, 14190]).scapula, 1);
+  }
+});
+
+test("remo con barra: las uniones de trapecio y deltoides siguen el mismo anclaje", () => {
+  const junctions = [
+    ["trapezius-upper", "trapezius-middle", [1170, 14290]],
+    ["trapezius-middle", "trapezius-lower", [1170, 14190]],
+    ["trapezius-middle", "deltoid", [1610, 14150]],
+  ];
+  for (const [first, second, point] of junctions) {
+    assert.equal(rowBackWeights(first, point).scapula, 1);
+    assert.equal(rowBackWeights(second, point).scapula, 1);
+    for (const muscle of [first, second]) {
+      const offset = rowBackOffset(muscle, "left", point[0] / 10000, point[1] / 10000, -0.04, 1);
+      assert.ok(offset.every((value) => value === 0));
+    }
+  }
+});
+
+test("remo con barra: los redondos y el infraespinoso se anclan a escápula y húmero", () => {
+  for (const [name, muscle, innerX, outerX] of [
+    ["Left teres major", "teres-major", 1000, 1720],
+    ["Left teres minor", "teres-minor", 1310, 1890],
+    ["Left infraspinatus muscle", "infraspinatus", 1000, 1880],
+  ]) {
+    assert.equal(rowBackMuscle(name), muscle);
+    assert.equal(rowBackWeights(muscle, [innerX, 13400]).scapula, 1);
+    assert.equal(rowBackWeights(muscle, [outerX, 13900]).upper, 1);
+  }
+});
+
+test("remo con barra: sube hacia el abdomen y vuelve a la extensión", () => {
+  const row = EXERCISE_MOTIONS.row;
+  const bottom = row.pose(0);
+  const top = row.pose(1.2);
+  assert.ok(deg(bottom.right.flexion) < 15);
+  assert.ok(deg(top.right.flexion) > 90);
+  assert.ok(bottom.bar[2] - top.bar[2] > 0.3);
+  assert.deepEqual(row.pose(1.45), top);
+  assert.deepEqual(row.pose(row.cycle), bottom);
 });

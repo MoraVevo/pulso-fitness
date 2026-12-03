@@ -16,6 +16,10 @@ import {
   legWeights,
   isGirdleMuscle,
   restUpperDir,
+  rowBackMuscle,
+  rowBackOffset,
+  rowBackWeights,
+  rowHasRelief,
   elbowFlexionAxis,
   flexionFromLandmarks,
   EXERCISE_MOTIONS,
@@ -69,10 +73,12 @@ function buildSkeleton() {
     // Hueso intermedio del hombro: gira la mitad que el húmero para repartir
     // el doblez. Es hermano del húmero, no su padre.
     const shoulderMid = new THREE.Bone();
+    const scapula = new THREE.Bone();
     const upper = new THREE.Bone();
     const fore = new THREE.Bone();
     const hand = new THREE.Bone();
     shoulderMid.name = `${side}-shoulder`;
+    scapula.name = `${side}-scapula`;
     upper.name = `${side}-upper-arm`;
     fore.name = `${side}-forearm`;
     hand.name = `${side}-hand`;
@@ -80,19 +86,26 @@ function buildSkeleton() {
     upper.position.copy(shoulder);
     fore.position.copy(elbow).sub(shoulder);
     hand.position.copy(wrist).sub(elbow);
-    root.add(shoulderMid, upper);
+    root.add(shoulderMid, scapula, upper);
     upper.add(fore);
     fore.add(hand);
+    const restUpper = new THREE.Vector3(...restUpperDir(joints));
+    const restFore = wrist.clone().sub(elbow).normalize();
+    const restNormal = new THREE.Vector3().crossVectors(restUpper, restFore).normalize();
     arms[side] = {
       joints,
+      shoulder,
       shoulderMid,
+      scapula,
       upper,
       fore,
       hand,
-      index: { torso: 0, shoulder: add(shoulderMid), upper: add(upper), fore: add(fore), hand: add(hand) },
+      index: { torso: 0, shoulder: add(shoulderMid), scapula: add(scapula), upper: add(upper), fore: add(fore), hand: add(hand) },
       axis: new THREE.Vector3(...elbowFlexionAxis(joints)),
-      restUpper: new THREE.Vector3(...restUpperDir(joints)),
-      restFore: wrist.clone().sub(elbow).normalize(),
+      restUpper,
+      restFore,
+      restUpperFrame: armFrame(restUpper, restNormal).invert(),
+      restForeFrame: armFrame(restFore, restNormal).invert(),
     };
   }
   for (const side of SIDES) {
@@ -118,6 +131,11 @@ function buildSkeleton() {
   return { root, skeleton: new THREE.Skeleton(bones), arms, legs };
 }
 
+function armFrame(direction, normal) {
+  const cross = new THREE.Vector3().crossVectors(direction, normal);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(direction, normal, cross));
+}
+
 // Pesos por vértice: weightsFor devuelve { hueso: peso }; se guardan los cuatro
 // mayores (límite de three.js) y se normalizan.
 function skinAttributes(geometry, limb, weightsFor) {
@@ -136,8 +154,45 @@ function skinAttributes(geometry, limb, weightsFor) {
       weights[i * 4 + k] = w / total;
     });
   }
-  geometry.setAttribute("skinIndex", new THREE.BufferAttribute(indices, 4));
-  geometry.setAttribute("skinWeight", new THREE.BufferAttribute(weights, 4));
+  return {
+    skinIndex: new THREE.BufferAttribute(indices, 4),
+    skinWeight: new THREE.BufferAttribute(weights, 4),
+  };
+}
+
+function bindSkinAttributes(geometry, attributes) {
+  for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+}
+
+function addRowMorphTargets(geometry, muscle, side) {
+  const rest = geometry.getAttribute("position");
+  const surface = new THREE.BufferGeometry();
+  surface.setIndex(geometry.index);
+  surface.setAttribute("position", rest);
+  surface.computeVertexNormals();
+  const restNormal = surface.getAttribute("normal").array.slice();
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = [];
+  geometry.morphAttributes.normal = [];
+
+  // Dos extremos de la repetición. Three.js interpola la forma y las
+  // normales en la GPU antes de aplicar el rig del hombro y el brazo.
+  for (const height of [0, 1]) {
+    const deltas = new Float32Array(rest.count * 3);
+    const deformed = rest.clone();
+    for (let i = 0; i < rest.count; i++) {
+      const x = rest.getX(i), y = rest.getY(i), z = rest.getZ(i);
+      const offset = rowBackOffset(muscle, side, x, y, z, height);
+      deltas.set(offset, i * 3);
+      deformed.setXYZ(i, x + offset[0], y + offset[1], z + offset[2]);
+    }
+    surface.setAttribute("position", deformed);
+    surface.computeVertexNormals();
+    const normals = surface.getAttribute("normal").array;
+    const normalDeltas = normals.map((normal, i) => normal - restNormal[i]);
+    geometry.morphAttributes.position.push(new THREE.BufferAttribute(deltas, 3));
+    geometry.morphAttributes.normal.push(new THREE.BufferAttribute(normalDeltas, 3));
+  }
 }
 
 function addDumbbell(arm) {
@@ -156,6 +211,28 @@ function addDumbbell(arm) {
   dumbbell.position.set(arm.joints.wrist[0] < 0 ? -0.006 : 0.006, -0.062, 0.022);
   arm.hand.add(dumbbell);
   arm.dumbbell = dumbbell;
+}
+
+function buildBarbell() {
+  const barbell = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: 0x909baa, roughness: 0.32, metalness: 0.55 });
+  const grip = new THREE.MeshStandardMaterial({ color: 0x586371, roughness: 0.56, metalness: 0.25 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x273246, roughness: 0.82 });
+  function cylinder(radius, width, x, material) {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 32), material);
+    mesh.rotation.z = Math.PI / 2;
+    mesh.position.x = x;
+    barbell.add(mesh);
+  }
+  cylinder(0.014, 1.65, 0, steel);
+  for (const side of [-1, 1]) {
+    cylinder(0.0155, 0.18, side * 0.26, grip);
+    cylinder(0.025, 0.24, side * 0.705, steel);
+    cylinder(0.19, 0.048, side * 0.67, rubber);
+    cylinder(0.135, 0.034, side * 0.72, rubber);
+    cylinder(0.038, 0.023, side * 0.75, steel);
+  }
+  return barbell;
 }
 
 // Banca plana en coordenadas del cuerpo de pie (antes de acostarlo): el
@@ -203,6 +280,7 @@ async function main() {
   const low = new THREE.Color(0x91bde7);
   const high = new THREE.Color(0xd13340);
   const tinted = []; // { material, name, side, role }
+  const backMeshes = [];
   const sources = [];
   gltf.scene.traverse((object) => { if (object.isMesh) sources.push(object); });
   for (const source of sources) {
@@ -210,33 +288,41 @@ async function main() {
     const geometry = floatGeometry(source.geometry, source.matrixWorld);
     geometry.computeBoundingBox();
     const centerX = (geometry.boundingBox.min.x + geometry.boundingBox.max.x) / 2 / RAW_TO_METERS;
+    const meshSide = centerX < 0 ? "right" : "left";
+    const backMuscle = rowBackMuscle(name);
+    const rowRelief = backMuscle && rowHasRelief(backMuscle);
+    if (rowRelief) addRowMorphTargets(geometry, backMuscle, meshSide);
     const side = armSide(name, centerX);
     const leg = side ? null : legSide(name, centerX);
     const material = new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.85, side: THREE.DoubleSide });
+    const rowWeights = backMuscle && backMuscle !== "lat";
+    let defaultSkin;
+    let rowSkin;
     let mesh;
-    if (leg) {
-      skinAttributes(geometry, legs[leg], legWeights);
-      mesh = new THREE.SkinnedMesh(geometry, material);
-      mesh.bind(skeleton, new THREE.Matrix4());
-      mesh.frustumCulled = false;
-    } else if (side) {
-      const weightsFor = isGirdleMuscle(name) ? (point, joints) => girdleWeights(point, joints, name) : armWeights;
-      skinAttributes(geometry, arms[side], weightsFor);
+    if (leg || side || rowWeights) {
+      const limb = leg ? legs[leg] : arms[side || meshSide];
+      let weightsFor = leg ? legWeights : armWeights;
+      if (side && isGirdleMuscle(name)) weightsFor = (point, joints) => girdleWeights(point, joints, name);
+      if (!side && !leg) weightsFor = () => ({ torso: 1 });
+      defaultSkin = skinAttributes(geometry, limb, weightsFor);
+      bindSkinAttributes(geometry, defaultSkin);
+      if (rowWeights) rowSkin = skinAttributes(geometry, limb, (point) => rowBackWeights(backMuscle, point));
       mesh = new THREE.SkinnedMesh(geometry, material);
       mesh.bind(skeleton, new THREE.Matrix4());
       mesh.frustumCulled = false;
     } else {
       mesh = new THREE.Mesh(geometry, material);
     }
-    // Todos los músculos pueden encenderse, se muevan o no (p. ej. trapecio).
-    tinted.push({ material, name, side: side || leg || (centerX < 0 ? "right" : "left"), role: null });
+    if (backMuscle) backMeshes.push({ mesh, muscle: backMuscle, rowRelief, defaultSkin, rowSkin });
+    tinted.push({ material, name, side: side || leg || meshSide, role: null });
     mesh.name = name;
     body.add(mesh);
     source.geometry.dispose();
   }
   for (const side of SIDES) addDumbbell(arms[side]);
   const bench = buildBench();
-  body.add(bench);
+  const barbell = buildBarbell();
+  body.add(bench, barbell);
   scene.add(body);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -275,26 +361,38 @@ async function main() {
   let clock = 0;
   let last = performance.now();
   let motion = null; // { video, overlay, frames, flex: { right: [], left: [] }, release }
+  let videoRequest = 0;
   const swap = document.getElementById("swap-sides");
   const playButton = document.getElementById("toggle-play");
   const videoBox = document.getElementById("video-box");
   const scrub = document.getElementById("scrub");
   const videoInput = document.getElementById("video-file");
   const videoSection = document.getElementById("video-section");
+  const rowLayer = document.getElementById("row-layer");
+  const showRhomboids = document.getElementById("show-rhomboids");
   const exerciseButtons = [...document.querySelectorAll("[data-exercise]")];
 
   const stopVideo = () => {
+    videoRequest += 1;
     if (motion) { motion.release(); motion = null; }
     mode = "synthetic";
     videoBox.hidden = true;
     videoBox.replaceChildren();
     videoInput.value = "";
+    status.textContent = "";
   };
+
+  function updateBackLayer() {
+    for (const { mesh, muscle } of backMeshes) {
+      if (muscle.startsWith("trapezius-")) mesh.visible = rowLayer.hidden || !showRhomboids.checked;
+    }
+  }
 
   function selectExercise(key) {
     exercise = EXERCISE_MOTIONS[key];
     stopVideo();
     clock = 0;
+    scrub.value = "0";
     exerciseButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.exercise === key)));
     title.textContent = `Laboratorio: ${exercise.label.toLowerCase()}`;
     videoSection.hidden = !exercise.videoDriven;
@@ -303,6 +401,8 @@ async function main() {
         ? "primary"
         : exercise.secondary?.test(entry.name)
           ? "secondary"
+          : exercise.stabilizers?.test(entry.name)
+            ? "stabilizer"
           : exercise.relaxed?.test(entry.name)
             ? "relaxed"
             : null;
@@ -324,6 +424,13 @@ async function main() {
       body.rotation.x = 0;
     }
     bench.visible = supine;
+    barbell.visible = exercise.equipment === "barbell";
+    rowLayer.hidden = key !== "row";
+    for (const { mesh, defaultSkin, rowSkin } of backMeshes) {
+      if (rowSkin) bindSkinAttributes(mesh.geometry, rowLayer.hidden ? defaultSkin : rowSkin);
+    }
+    updateBackLayer();
+    for (const side of SIDES) arms[side].dumbbell.visible = !barbell.visible;
     floor.position.z = supine ? -0.9 : 0;
     const views = {
       supine: [new THREE.Vector3(-2.3, 1.75, 0.05), new THREE.Vector3(0, 0.6, -1.05)],
@@ -331,7 +438,9 @@ async function main() {
       hinge: [new THREE.Vector3(-1.5, 1.55, 2.9), new THREE.Vector3(0, 1.15, 0.15)],
       standing: [new THREE.Vector3(-1.55, 1.35, 1.75), new THREE.Vector3(0, 1.15, 0.05)],
     };
-    [framing.eye, framing.target] = views[exercise.posture] || views.standing;
+    [framing.eye, framing.target] = barbell.visible
+      ? [new THREE.Vector3(-2.65, 2.05, -1.55), new THREE.Vector3(0, 0.79, 0.24)]
+      : views[exercise.posture] || views.standing;
     framing.userMoved = false;
     frameCamera();
     renderer.domElement.setAttribute("aria-label", `Modelo muscular animado: ${exercise.label}`);
@@ -342,11 +451,24 @@ async function main() {
   const across = new THREE.Vector3();
   const foreDir = new THREE.Vector3();
   const xAxis = new THREE.Vector3(1, 0, 0);
-  const applyArm = (side, pose) => {
-    const arm = arms[side];
+  const upperDir = new THREE.Vector3();
+  const shoulderOffset = new THREE.Vector3();
+  const bendNormal = new THREE.Vector3();
+  const foreRotation = new THREE.Quaternion();
+  function applyGrippingArm(arm, pose) {
+    upperDir.set(...pose.upperDir);
+    foreDir.set(...pose.foreDir);
+    bendNormal.crossVectors(upperDir, foreDir).normalize();
+    arm.upper.quaternion.copy(armFrame(upperDir, bendNormal)).multiply(arm.restUpperFrame);
+    foreRotation.copy(armFrame(foreDir, bendNormal)).multiply(arm.restForeFrame);
+    arm.fore.quaternion.copy(arm.upper.quaternion).invert().multiply(foreRotation);
+    handQuat.setFromAxisAngle(xAxis, pose.handPitch);
+    arm.hand.quaternion.copy(foreRotation).invert().multiply(handQuat);
+  }
+
+  function applyFreeArm(side, arm, pose) {
     if (pose.upperDir) arm.upper.quaternion.setFromUnitVectors(arm.restUpper, new THREE.Vector3(...pose.upperDir));
     else arm.upper.quaternion.identity();
-    arm.shoulderMid.quaternion.identity().slerp(arm.upper.quaternion, 0.5);
     // Pronación del antebrazo, repartida mitad en el codo y mitad en la
     // muñeca para que el giro no se concentre en un solo punto. En el brazo
     // derecho la pronación es negativa sobre el eje del antebrazo.
@@ -365,10 +487,25 @@ async function main() {
     } else {
       arm.dumbbell.quaternion.identity();
     }
+  }
+
+  const applyArm = (side, pose) => {
+    const arm = arms[side];
+    arm.scapula.position.set(0, 0, 0);
+    arm.upper.position.copy(arm.shoulder);
+    if (pose.shoulderOffset) {
+      arm.scapula.position.copy(shoulderOffset.set(...pose.shoulderOffset));
+      arm.upper.position.add(shoulderOffset);
+    }
+    arm.shoulderMid.position.copy(arm.shoulder).lerp(arm.upper.position, 0.65);
+    if (pose.foreDir) applyGrippingArm(arm, pose);
+    else applyFreeArm(side, arm, pose);
+    arm.shoulderMid.quaternion.identity().slerp(arm.upper.quaternion, 0.5);
     for (const entry of tinted) {
       if (entry.side !== side || !entry.role) continue;
       if (entry.role === "primary") entry.material.color.copy(low).lerp(high, pose.activation);
       else if (entry.role === "secondary") entry.material.color.copy(low).lerp(high, 0.6 * pose.activation);
+      else if (entry.role === "stabilizer") entry.material.color.copy(low).lerp(high, 0.22 + 0.13 * pose.activation);
       else entry.material.color.copy(base).lerp(low, 0.6);
     }
     angleOut[side].textContent = `${Math.round(THREE.MathUtils.radToDeg(pose.flexion))}°`;
@@ -412,6 +549,14 @@ async function main() {
     return best;
   };
 
+  function applyBack(height) {
+    for (const { mesh, rowRelief } of backMeshes) {
+      if (!rowRelief) continue;
+      mesh.morphTargetInfluences[0] = height === undefined ? 0 : 1 - height;
+      mesh.morphTargetInfluences[1] = height ?? 0;
+    }
+  }
+
   function tick(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -420,6 +565,7 @@ async function main() {
       scrub.value = String((clock % exercise.cycle) / exercise.cycle);
     }
     if (mode === "video" && motion) {
+      applyBack();
       const t = motion.video.currentTime;
       for (const side of SIDES) {
         applyLeg(side, null);
@@ -430,6 +576,8 @@ async function main() {
       drawPoseFrame(motion.overlay.getContext("2d"), frameAt(t)?.lm);
     } else {
       const pose = exercise.pose(clock);
+      applyBack(pose.backContraction);
+      if (pose.bar) barbell.position.set(...pose.bar);
       for (const side of SIDES) {
         applyArm(side, pose[side]);
         applyLeg(side, pose.legs?.[side]);
@@ -440,11 +588,12 @@ async function main() {
     requestAnimationFrame(tick);
   }
 
-  const fromUrl = { press: "dbBench", laterales: "lateralRaise" }[new URLSearchParams(location.search).get("ejercicio")];
+  const fromUrl = { press: "dbBench", laterales: "lateralRaise", remo: "row" }[new URLSearchParams(location.search).get("ejercicio")];
   selectExercise(fromUrl || "curl");
   requestAnimationFrame(tick);
 
   exerciseButtons.forEach((button) => button.addEventListener("click", () => selectExercise(button.dataset.exercise)));
+  showRhomboids.addEventListener("change", updateBackLayer);
 
   scrub.addEventListener("input", () => {
     if (mode === "video") return;
@@ -462,23 +611,34 @@ async function main() {
   videoInput.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const request = ++videoRequest;
     if (motion) { motion.release(); motion = null; }
     videoBox.hidden = false;
     videoBox.replaceChildren();
     status.textContent = "Cargando detector de pose…";
     try {
       const result = await extractPoseFrames(file, {
-        mount: (video, overlay) => videoBox.append(video, overlay),
-        onProgress: (p) => { status.textContent = `Analizando video… ${Math.round(p * 100)}%`; },
+        shouldCancel: () => request !== videoRequest,
+        mount: (video, overlay) => {
+          if (request === videoRequest) videoBox.append(video, overlay);
+        },
+        onProgress: (p) => {
+          if (request === videoRequest) status.textContent = `Analizando video… ${Math.round(p * 100)}%`;
+        },
       });
+      if (request !== videoRequest) {
+        result.release();
+        return;
+      }
       motion = { ...result, flex: flexionSeries(result.frames, arms) };
       if (!motion.frames.some((f) => f.world)) throw new Error("sin pose");
       mode = "video";
       motion.video.loop = true;
       motion.video.currentTime = 0;
       if (playing) await motion.video.play();
-      status.textContent = "";
+      if (request === videoRequest) status.textContent = "";
     } catch (error) {
+      if (request !== videoRequest) return;
       console.error(error);
       motion?.release?.();
       motion = null;

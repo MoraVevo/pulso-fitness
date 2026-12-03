@@ -6,6 +6,9 @@
     <title>Pulso · Laboratorio de animación</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
+    <script>
+      if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");
+    </script>
     <style>
       body { margin: 0; }
       .lab { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px; min-height: 100vh; box-sizing: border-box; }
@@ -25,6 +28,12 @@
       .lab-video[hidden], .lab-panel[hidden] { display: none; }
       .lab-file { font-size: 0.9rem; }
       @media (max-width: 800px) { .lab { grid-template-columns: 1fr; } .lab-stage { min-height: 60vh; } }
+      /* Modo incrustado (?embed=1): solo el modelo animado, para la lista de
+         ejercicios de la app. */
+      .embed body { background: transparent; }
+      .embed .lab { display: block; padding: 0; min-height: 0; }
+      .embed .lab-panel { display: none; }
+      .embed .lab-stage { height: 100vh; min-height: 0; border-radius: 0; }
     </style>
   </head>
   <body>
@@ -39,10 +48,14 @@
           <button type="button" class="btn small" data-exercise="curl" aria-pressed="true">Curl de bíceps</button>
           <button type="button" class="btn small" data-exercise="dbBench" aria-pressed="false">Press con mancuernas</button>
           <button type="button" class="btn small" data-exercise="lateralRaise" aria-pressed="false">Elevaciones laterales</button>
+          <button type="button" class="btn small" data-exercise="row" aria-pressed="false">Remo con barra</button>
           <button type="button" class="btn small" id="toggle-play">Pausar</button>
         </div>
         <label class="lab-file">Fase del movimiento
           <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" style="width:100%" aria-label="Fase del movimiento (pausa la animación)" />
+        </label>
+        <label class="lab-file" id="row-layer" hidden>
+          <input type="checkbox" id="show-rhomboids" /> Ver romboides debajo del trapecio
         </label>
         <div id="video-section" class="lab-panel">
         <label class="lab-file">

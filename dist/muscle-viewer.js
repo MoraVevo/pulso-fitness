@@ -5,11 +5,13 @@ import { muscleInfo, weeklyMuscleIntensity } from "./muscle-selection.js";
 import { exercisesForMuscleRegion } from "./muscle-exercises.js";
 import { exerciseSvg } from "./exercise-visuals.js";
 import { exerciseVideos } from "./exercise-videos.js";
+import { animatedFirst, animationUrl } from "./exercise-animations.js";
 
 const html = (value) => String(value ?? "").replace(/[&<>\"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
 
 function showExercises(info, onBack) {
-  const matches = exercisesForMuscleRegion(info.group, info.region);
+  // Los ejercicios con animación 3D propia aparecen primero.
+  const matches = animatedFirst(exercisesForMuscleRegion(info.group, info.region));
   const dialog = document.createElement("dialog");
   dialog.className = "muscle-exercise-dialog";
   dialog.setAttribute("aria-labelledby", "muscle-exercise-title");
@@ -21,6 +23,14 @@ function showExercises(info, onBack) {
       ? candidateVideoId
       : undefined;
     const art = exerciseSvg(exercise);
+    const animation = animationUrl(exercise.id);
+    if (animation) {
+      // En lugar del video: el dibujo del ejercicio como portada y, al tocar,
+      // la animación 3D. Se carga bajo demanda porque cada una arma el modelo
+      // completo (10 MB y su propio contexto WebGL).
+      const media = `<div class="muscle-exercise-media muscle-exercise-animation"><div class="muscle-exercise-art">${art}</div><button type="button" class="btn small muscle-animation-play" data-animation-src="${html(animation)}" data-animation-title="${html(exercise.name)}" aria-label="Ver animación 3D de ${html(exercise.name)}"><span aria-hidden="true">▶</span> Ver animación 3D</button></div>`;
+      return `<article class="muscle-exercise-card has-animation">${media}<div class="muscle-exercise-copy"><span class="muscle-exercise-role ${role}">${role === "direct" ? "Directo" : "Indirecto"}</span> <span class="muscle-exercise-badge">Animación 3D</span><h3>${html(exercise.name)}</h3><p>${html(exercise.equipment)}</p></div></article>`;
+    }
     const media = videoId
       ? `<div class="muscle-exercise-media"><img class="muscle-exercise-thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg" alt="Miniatura del video: ${html(exercise.name)}" loading="lazy"><div class="muscle-exercise-art" hidden>${art}</div></div>`
       : `<div class="muscle-exercise-media"><div class="muscle-exercise-art">${art}</div></div>`;
@@ -44,6 +54,17 @@ function showExercises(info, onBack) {
   panel.querySelectorAll(".muscle-exercise-thumb").forEach((image) => image.addEventListener("error", () => {
     image.hidden = true;
     image.nextElementSibling.hidden = false;
+  }, { once: true }));
+  panel.querySelectorAll(".muscle-animation-play").forEach((button) => button.addEventListener("click", () => {
+    const frame = document.createElement("iframe");
+    frame.className = "muscle-animation-frame";
+    frame.src = button.dataset.animationSrc;
+    frame.title = `Animación 3D: ${button.dataset.animationTitle}`;
+    frame.setAttribute("loading", "eager");
+    const media = button.closest(".muscle-exercise-media");
+    media.classList.add("is-playing");
+    media.replaceChildren(frame);
+    frame.focus();
   }, { once: true }));
   panel.querySelector("h2").focus();
 }
