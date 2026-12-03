@@ -336,6 +336,7 @@ async function main() {
   const backMeshes = [];
   const squatMeshes = [];
   const calfSkins = [];
+  const calfMorphs = [];
   const sources = [];
   gltf.scene.traverse((object) => { if (object.isMesh) sources.push(object); });
   for (const source of sources) {
@@ -352,6 +353,7 @@ async function main() {
     const squatRegion = leg && squatMuscle(name);
     const quadAttachment = squatRegion === "quad";
     const calfMuscle = squatRegion === "calf";
+    const calfTendon = leg && /calcaneal tendon/i.test(name);
     if (squatRegion) {
       const targets = quadAttachment ? [0, 1] : calfMuscle ? [1, 2] : [1];
       addMuscleMorphTargets(geometry, targets, (x, y, z, level) => {
@@ -360,6 +362,7 @@ async function main() {
         return squatMuscleOffset(squatRegion, leg, x, y, z);
       });
     }
+    if (calfTendon) addMuscleMorphTargets(geometry, [1], (x, y, z) => calfMuscleOffset(name, leg, x, y, z));
     const material = new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.85, side: THREE.DoubleSide });
     const rowWeights = backMuscle && backMuscle !== "lat";
     let defaultSkin;
@@ -386,7 +389,8 @@ async function main() {
       mesh = new THREE.Mesh(geometry, material);
     }
     if (backMuscle) backMeshes.push({ mesh, muscle: backMuscle, rowRelief, defaultSkin, rowSkin });
-    if (squatRegion) squatMeshes.push({ mesh, defaultSkin, squatSkin, quadAttachment, calfMuscle });
+    if (squatRegion) squatMeshes.push({ mesh, defaultSkin, squatSkin, quadAttachment });
+    if (calfMuscle || calfTendon) calfMorphs.push({ mesh, target: calfMuscle ? 1 : 0, calfMuscle });
     tinted.push({ material, name, side: side || leg || meshSide, role: null });
     mesh.name = name;
     body.add(mesh);
@@ -472,7 +476,7 @@ async function main() {
   }
 
   function updateCalfLayer() {
-    for (const { mesh, calfMuscle } of squatMeshes) {
+    for (const { mesh, calfMuscle } of calfMorphs) {
       if (calfMuscle && /gastrocnemius/i.test(mesh.name)) mesh.visible = calfLayer.hidden || !showSoleus.checked;
     }
   }
@@ -527,6 +531,7 @@ async function main() {
       if (!step.visible) bindSkinAttributes(mesh.geometry, key === "squat" ? squatSkin : defaultSkin);
       mesh.morphTargetInfluences.fill(0);
     }
+    for (const { mesh, target } of calfMorphs) mesh.morphTargetInfluences[target] = 0;
     for (const label of angleLabels) {
       label.textContent = key === "squat" ? label.dataset.knee : key === "calf" ? label.dataset.ankle : label.dataset.elbow;
     }
@@ -758,8 +763,8 @@ async function main() {
       }
       if (pose.calf) {
         body.position.set(...pose.calf.translation);
-        for (const { mesh, calfMuscle } of squatMeshes) {
-          if (calfMuscle) mesh.morphTargetInfluences[1] = pose.calf.contraction;
+        for (const { mesh, target } of calfMorphs) {
+          mesh.morphTargetInfluences[target] = pose.calf.contraction;
         }
       }
       if (pose.bar) barbell.position.set(...pose.bar);

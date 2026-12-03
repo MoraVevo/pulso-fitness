@@ -601,13 +601,21 @@ export function calfLegWeights(point, joints, meshName) {
 }
 
 export function calfMuscleOffset(meshName, side, x, y, z) {
+  // El extremo del vientre y la parte alta del Aquiles se desplazan juntos.
+  // La deformación se desvanece en el calcáneo y los orígenes proximales.
+  const shortening = 0.022 * smoothstep(0.075, 0.215, y) * (1 - smoothstep(0.24, 0.435, y));
+  if (/calcaneal tendon/i.test(meshName)) return [0, shortening, 0];
   const soleus = /soleus/i.test(meshName);
   const belly = soleus
     ? smoothstep(0.13, 0.24, y) * (1 - smoothstep(0.29, 0.42, y))
     : smoothstep(0.21, 0.29, y) * (1 - smoothstep(0.38, 0.49, y));
   const posterior = 1 - smoothstep(-0.045, -0.006, z);
   const outward = smoothstep(0.055, 0.12, Math.abs(x));
-  return [(side === "right" ? -1 : 1) * outward * belly * 0.004, 0, -posterior * belly * (soleus ? 0.005 : 0.009)];
+  return [
+    (side === "right" ? -1 : 1) * outward * belly * 0.007,
+    shortening,
+    -posterior * belly * (soleus ? 0.010 : 0.016),
+  ];
 }
 
 function calfPose(seconds) {

@@ -49,7 +49,11 @@ test("el tendón de Aquiles conserva sus anclajes y el relieve aparece en el vie
   assert.deepEqual(calfLegWeights([-780, 290, -450], joints, tendon), { shin: 0, foot: 1 });
   assert.deepEqual(calfLegWeights([-780, 2300, -400], joints, tendon), { shin: 1, foot: 0 });
   const gastrocnemius = "Medial head of right gastrocnemius";
-  assert.ok(calfMuscleOffset(gastrocnemius, "right", -0.07, 0.33, -0.05)[2] < -0.006);
+  assert.ok(calfMuscleOffset(gastrocnemius, "right", -0.07, 0.33, -0.05)[2] < -0.014);
+  const lowerBelly = calfMuscleOffset(gastrocnemius, "right", -0.07, 0.22, -0.05);
+  assert.ok(lowerBelly[1] > 0.020);
+  assert.equal(calfMuscleOffset(tendon, "right", -0.07, 0.22, -0.05)[1], lowerBelly[1]);
+  assert.deepEqual(calfMuscleOffset(tendon, "right", -0.07, 0.03, -0.05), [0, 0, 0]);
   assert.equal(Math.hypot(...calfMuscleOffset(gastrocnemius, "right", -0.07, 0.50, -0.05)), 0);
 });
 
