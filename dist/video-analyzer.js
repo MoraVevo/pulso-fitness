@@ -130,18 +130,16 @@ function seekTo(video, t) {
   })();
 }
 
-// Analiza el archivo y devuelve { analysis, replay }. replay permite volver a ver
-// el video con el mapeo dibujado mientras la pestaña viva; release() libera el
-// blob y el elemento. Si mount se entrega, el video se muestra en ese contenedor
-// en lugar de procesarse oculto.
-export async function analyzeVideoFile(
+// Recorre el archivo y devuelve los landmarks por fotograma sin interpretarlos:
+// { frames: [{ t, lm, world }], trail, video, overlay, release }. world son los
+// landmarks 3D en metros (centrados en la cadera) que entrega MediaPipe; sirven
+// para medir ángulos sin depender del ángulo de la cámara.
+export async function extractPoseFrames(
   file,
   {
     onProgress = () => {},
     onFrame = null,
     shouldCancel = () => false,
-    estaturaCm = null,
-    kind = "squat",
     mount = null,
   } = {},
 ) {
@@ -202,11 +200,14 @@ export async function analyzeVideoFile(
       const ts = Math.max(lastTs + 1, Math.round(t * 1000));
       lastTs = ts;
       let lm = null;
+      let world = null;
       try {
         const res = landmarker.detectForVideo(video, ts);
         lm = res.landmarks && res.landmarks[0] ? res.landmarks[0] : null;
+        world = res.worldLandmarks && res.worldLandmarks[0] ? res.worldLandmarks[0] : null;
       } catch {
         lm = null;
+        world = null;
       }
       // Rastro de barra acumulado con la misma regla que el motor.
       if (lm) {
@@ -216,11 +217,40 @@ export async function analyzeVideoFile(
         else if (visible(lw)) trail.push({ x: lw.x, y: lw.y });
         else if (visible(rw)) trail.push({ x: rw.x, y: rw.y });
       }
-      frames.push({ t, lm });
+      frames.push({ t, lm, world });
       if (onFrame) onFrame(lm, trail.slice());
       frames[frames.length - 1].barCount = trail.length;
       onProgress(Math.min(1, t / video.duration));
     }
+    return { frames, trail, video, overlay, release };
+  } catch (err) {
+    release();
+    throw err;
+  }
+}
+
+// Analiza el archivo y devuelve { analysis, replay }. replay permite volver a ver
+// el video con el mapeo dibujado mientras la pestaña viva; release() libera el
+// blob y el elemento. Si mount se entrega, el video se muestra en ese contenedor
+// en lugar de procesarse oculto.
+export async function analyzeVideoFile(
+  file,
+  {
+    onProgress = () => {},
+    onFrame = null,
+    shouldCancel = () => false,
+    estaturaCm = null,
+    kind = "squat",
+    mount = null,
+  } = {},
+) {
+  const { frames, trail, video, overlay, release } = await extractPoseFrames(file, {
+    onProgress,
+    onFrame,
+    shouldCancel,
+    mount,
+  });
+  try {
     const analysis = analyzeLift(frames, { estaturaCm, kind });
     return {
       analysis,

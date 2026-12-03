@@ -1,0 +1,217 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  armJoints,
+  armSide,
+  armWeights,
+  curlFlexionAt,
+  elbowFlexionAxis,
+  flexionFromLandmarks,
+  MAX_ELBOW_FLEXION,
+} from "../dist/body-rig.js";
+
+test("armSide reconoce músculos del brazo y descarta los de la pierna", () => {
+  assert.equal(armSide("Long head of right biceps brachii"), "right");
+  assert.equal(armSide("Left brachioradialis"), "left");
+  assert.equal(armSide("Long head of right biceps femoris"), null);
+  assert.equal(armSide("Right extensor digitorum longus"), null);
+  assert.equal(armSide("Right extensor digitorum"), "right");
+  assert.equal(armSide("Right rectus abdominis"), null);
+});
+
+test("armSide usa la posición cuando el nombre trae el lado cruzado", () => {
+  // En el modelo, "Left flexor pollicis brevis" está en la mano derecha (X negativa).
+  assert.equal(armSide("Left flexor pollicis brevis", -2800), "right");
+  assert.equal(armSide("Right flexor pollicis brevis", 2800), "left");
+});
+
+const total = (w) => Object.values(w).reduce((a, b) => a + b, 0);
+const strongest = (w) => Object.entries(w).sort((a, b) => b[1] - a[1])[0][0];
+
+test("armWeights suma 1 y asigna cada zona a su hueso", () => {
+  const j = armJoints("right");
+  const check = (point, bone) => {
+    const w = armWeights(point, j);
+    assert.ok(Math.abs(total(w) - 1) < 1e-9);
+    assert.equal(strongest(w), bone);
+  };
+  check([-1500, 14600, -80], "torso"); // sobre el hombro
+  check([-1680, 13650, -80], "shoulder"); // en la articulación: hueso intermedio
+  check([-1950, 12400, -100], "upper"); // mitad del brazo
+  check([-2350, 10000, 150], "fore"); // mitad del antebrazo
+  check([-2600, 8100, 600], "hand");
+});
+
+test("los pesos de la izquierda son el espejo de la derecha", () => {
+  const r = armWeights([-2170, 11150, -100], armJoints("right"));
+  const l = armWeights([2170, 11150, -100], armJoints("left"));
+  for (const bone of Object.keys(r)) assert.ok(Math.abs(r[bone] - l[bone]) < 1e-9);
+});
+
+test("la flexión del codo lleva el antebrazo hacia adelante en ambos lados", () => {
+  for (const side of ["right", "left"]) {
+    const k = elbowFlexionAxis(armJoints(side));
+    // k × abajo debe apuntar al frente (+Z).
+    const forwardZ = k[0] * -1 - k[1] * 0;
+    assert.ok(forwardZ > 0.9, side);
+  }
+});
+
+test("flexionFromLandmarks: brazo recto da 0 y doblado a 90° da ~90° menos la flexión de reposo", () => {
+  const j = armJoints("right");
+  const straight = flexionFromLandmarks({ x: 0, y: 0, z: 0 }, { x: 0, y: 0.3, z: 0 }, { x: 0, y: 0.55, z: 0 }, j);
+  assert.equal(straight, 0);
+  const bent = flexionFromLandmarks({ x: 0, y: 0, z: 0 }, { x: 0, y: 0.3, z: 0 }, { x: 0, y: 0.3, z: -0.25 }, j);
+  assert.ok(bent > 1.0 && bent < Math.PI / 2);
+  assert.equal(flexionFromLandmarks(null, {}, {}, j), null);
+});
+
+test("curlFlexionAt sube, sostiene y baja dentro del rango", () => {
+  assert.equal(curlFlexionAt(0), 0);
+  assert.equal(curlFlexionAt(1.4), MAX_ELBOW_FLEXION);
+  assert.ok(curlFlexionAt(2.5) > 0 && curlFlexionAt(2.5) < MAX_ELBOW_FLEXION);
+  assert.equal(curlFlexionAt(3.5), 0);
+});
+
+import {
+  legJoints,
+  legSide,
+  legWeights,
+  benchLegPose,
+  isGirdleMuscle,
+  girdleWeights,
+  benchDepthAt,
+  benchArmPose,
+  BENCH_ELBOW_BOTTOM,
+  EXERCISE_MOTIONS,
+} from "../dist/body-rig.js";
+
+test("pectoral, dorsal y redondo mayor se rigen como músculos del tronco al brazo", () => {
+  assert.ok(isGirdleMuscle("Sternocostal part of right pectoralis major"));
+  assert.ok(isGirdleMuscle("Right latissimus dorsi"));
+  assert.ok(!isGirdleMuscle("Right pectoralis minor"));
+  assert.equal(armSide("Sternocostal part of right pectoralis major", -900), "right");
+});
+
+test("girdleWeights: el esternón queda en el tronco y la inserción sigue al brazo", () => {
+  const j = armJoints("right");
+  const pec = "Sternocostal part of right pectoralis major";
+  assert.equal(girdleWeights([-100, 13000, 900], j, pec).torso, 1);
+  const insertion = girdleWeights([-1900, 12900, 100], j, pec);
+  assert.ok(insertion.upper + insertion.shoulder > 0.9);
+  assert.equal(girdleWeights([-1700, 10000, -600], j, "Right latissimus dorsi").torso, 1); // dorsal bajo
+});
+
+test("la pared lateral del dorsal no sigue al brazo (no se abre ni atraviesa los oblicuos)", () => {
+  const j = armJoints("right");
+  const lats = "Right latissimus dorsi";
+  // Costado del tórax bajo la axila: con la zona del pectoral seguiría al brazo.
+  const wall = [-1780, 12350, -400];
+  assert.ok(girdleWeights(wall, j, lats).torso > 0.95);
+  assert.ok(girdleWeights(wall, j, "Right pectoralis major").torso < 0.7);
+  // Junto a la inserción en el húmero lo sigue, pero con soltura: sobre todo
+  // con el hueso intermedio del hombro, no rígido con el húmero.
+  const insertion = girdleWeights([-1800, 13100, -250], j, lats);
+  assert.ok(insertion.torso < 0.3);
+  assert.ok(insertion.upper < 0.5);
+  assert.ok(insertion.shoulder > insertion.upper);
+});
+
+test("legSide y legWeights: muslo, pierna y pie con su hueso", () => {
+  assert.equal(legSide("Right vastus lateralis"), "right");
+  assert.equal(legSide("Left gastrocnemius", 1000), "left");
+  assert.equal(legSide("Right biceps brachii"), null);
+  assert.equal(legSide("Oblique head of right adductor pollicis"), null);
+  assert.equal(armSide("Right extensor digitorum longus"), null);
+  const j = legJoints("right");
+  assert.equal(strongest(legWeights([-850, 9800, 0], j)), "torso");
+  assert.equal(strongest(legWeights([-820, 6800, 50], j)), "thigh");
+  assert.equal(strongest(legWeights([-780, 2700, -200], j)), "shin");
+  assert.equal(strongest(legWeights([-800, 150, 800], j)), "foot");
+  assert.ok(Math.abs(total(legWeights([-760, 4650, -40], j)) - 1) < 1e-9);
+});
+
+test("piernas en la banca: la pierna queda vertical para apoyar el pie plano", () => {
+  const legs = benchLegPose();
+  assert.ok(Math.abs(legs.extension + legs.kneeFlexion - Math.PI / 2) < 1e-9);
+  assert.ok(legs.abduction > 0.2, "los pies quedan a los lados de la banca");
+});
+
+test("press con mancuernas: arriba brazos al techo y extendidos, abajo abiertos con codo a ~90°", () => {
+  assert.equal(benchDepthAt(0.2), 0);
+  assert.equal(benchDepthAt(2.3), 1);
+  const top = benchArmPose("right", 0);
+  assert.ok(top.upperDir[2] > 0.95);
+  assert.equal(top.flexion, 0);
+  const bottom = benchArmPose("right", 1);
+  assert.ok(bottom.upperDir[0] < -0.8, "el brazo derecho se abre hacia X negativa");
+  assert.equal(bottom.flexion, BENCH_ELBOW_BOTTOM);
+  const left = benchArmPose("left", 1);
+  assert.ok(Math.abs(left.upperDir[0] + bottom.upperDir[0]) < 1e-9);
+  assert.ok(bottom.activation > top.activation);
+});
+
+test("cada ejercicio entrega pose para ambos brazos durante todo el ciclo", () => {
+  for (const motion of Object.values(EXERCISE_MOTIONS)) {
+    for (let t = 0; t < motion.cycle; t += 0.3) {
+      const pose = motion.pose(t);
+      for (const side of ["right", "left"]) {
+        assert.ok(Number.isFinite(pose[side].flexion));
+        assert.ok(pose[side].activation >= 0 && pose[side].activation <= 1);
+      }
+    }
+  }
+});
+
+import {
+  LATERAL_RAISE,
+  lateralRaiseHeightAt,
+  lateralRaiseArmPose,
+  scapularPlaneDir,
+  hingeLegPose,
+} from "../dist/body-rig.js";
+
+const deg = (rad) => (rad * 180) / Math.PI;
+
+test("elevaciones laterales: arriba a la altura del hombro, nunca por encima de 90°", () => {
+  const top = lateralRaiseArmPose("right", 1).upperDir;
+  const fromSide = deg(Math.acos(-top[1])); // ángulo con la vertical hacia abajo
+  assert.ok(fromSide > 80 && fromSide <= 90, `abducción ${fromSide.toFixed(1)}°`);
+  const bottom = lateralRaiseArmPose("right", 0).upperDir;
+  assert.ok(deg(Math.acos(-bottom[1])) > 10, "abajo las mancuernas no tocan el muslo");
+});
+
+test("elevaciones laterales: el brazo sube en el plano escapular, ~25° por delante del costado", () => {
+  const [x, , z] = scapularPlaneDir("right", Math.PI / 2);
+  const forward = deg(Math.atan2(z, -x));
+  assert.ok(forward > 20 && forward < 35, `${forward.toFixed(1)}° al frente`);
+  const left = scapularPlaneDir("left", Math.PI / 2);
+  assert.ok(left[0] > 0 && Math.abs(left[2] - z) < 1e-9, "el izquierdo es el espejo");
+});
+
+test("elevaciones laterales: codo un poco doblado y fijo, antebrazo pronado", () => {
+  const a = lateralRaiseArmPose("right", 0);
+  const b = lateralRaiseArmPose("right", 1);
+  assert.equal(a.flexion, b.flexion);
+  assert.ok(deg(a.flexion) > 10 && deg(a.flexion) < 25);
+  assert.equal(a.pronation, Math.PI / 2);
+  assert.ok(b.activation > a.activation);
+});
+
+test("elevaciones laterales: sube más rápido de lo que baja", () => {
+  assert.equal(lateralRaiseHeightAt(0.1), 0);
+  assert.equal(lateralRaiseHeightAt(1.4), 1);
+  const timeAbove = (from, to, step = 0.01) => {
+    let n = 0;
+    for (let t = from; t < to; t += step) if (lateralRaiseHeightAt(t) > 0 && lateralRaiseHeightAt(t) < 1) n++;
+    return n * step;
+  };
+  assert.ok(timeAbove(1.6, 3.6) > timeAbove(0, 1.4) * 1.5);
+});
+
+test("inclinación: las piernas compensan para quedar verticales y el pie plano", () => {
+  const legs = hingeLegPose(LATERAL_RAISE.lean);
+  const net = LATERAL_RAISE.lean + legs.extension + legs.kneeFlexion + legs.ankle;
+  assert.ok(Math.abs(net) < 1e-9);
+  assert.ok(deg(LATERAL_RAISE.lean) > 8 && deg(LATERAL_RAISE.lean) < 20);
+});

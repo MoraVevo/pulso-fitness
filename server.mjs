@@ -32,7 +32,13 @@ http
     if (file === root) file = path.join(root, "index.html");
     // Rango de bytes: el navegador lo usa para buscar dentro de los videos y
     // para descargar el modelo por partes. GitHub Pages lo soporta de serie.
-    const size = fs.statSync(file).size;
+    // Un archivo inexistente (p. ej. favicon.ico) responde 404 en vez de tumbar el servidor.
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    if (!stat || !stat.isFile()) {
+      res.writeHead(404).end();
+      return;
+    }
+    const size = stat.size;
     const type = types[path.extname(file)] || "application/octet-stream";
     const range = req.headers.range;
     if (range) {
