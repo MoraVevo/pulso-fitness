@@ -111,6 +111,7 @@ El texto no se envía a ningún servicio automáticamente: sale del dispositivo 
 - `prototype/`: prototipo aislado con el que se validó el pipeline; su `fixture.json` alimenta los pruebas del motor.
 - `dist/app.js`: interfaz, persistencia y flujos de registro.
 - `dist/exercise-visuals.js`: clasificación de patrones y dibujos SVG por movimiento.
+- [Rig anatómico 3D](docs/rig-anatomico.md) con las reglas de anclaje, deformación y revisión de nuevos movimientos.
 - `dist/pull-illustrations.js`: ilustraciones vectoriales de los 20 ejercicios de jale.
 - `data/build-foods.mjs`: extracción reproducible de la selección USDA.
 - `tests/core.test.mjs`: verificaciones con el ejecutor nativo de Node.js.

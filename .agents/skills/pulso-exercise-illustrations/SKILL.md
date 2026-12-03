@@ -1,11 +1,15 @@
 ---
 name: pulso-exercise-illustrations
-description: Use when creating, repairing, or reviewing Pulso’s exercise SVGs or exercise movement families. Keep each illustration readable, anatomically legible, and consistent across the exercise picker and training views.
+description: Use when creating, repairing, or reviewing Pulso’s exercise SVGs, 3D anatomical animations, or exercise movement families. Covers movement readability, anatomical rigging, and verification in the exercise picker, training views, and muscle guide.
 ---
 
 # Pulso exercise illustrations
 
 The SVGs explain the movement at small card size. A viewer should be able to recognize the body position, equipment, contact points, and direction of effort without reading implementation details.
+
+## 3D anatomical animations
+
+Before adding or revising a 3D movement, read [the anatomical rig guide](../../../docs/rig-anatomico.md). Reuse the pose constraints, attachment weights, and mesh corrections from the closest verified movement. Record newly verified reusable rules there with their coordinate space and acceptance checks.
 
 ## Files and flow
 

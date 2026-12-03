@@ -5,6 +5,8 @@ import {
   armJoints,
   armSide,
   armWeights,
+  BULGARIAN_INSTEP,
+  BULGARIAN_SUPPORT,
   calfLegWeights,
   calfMuscleOffset,
   CALF_FOREFOOT,
@@ -12,10 +14,20 @@ import {
   curlFlexionAt,
   elbowFlexionAxis,
   flexionFromLandmarks,
+  headWeights,
+  HIP_THRUST_BACK_CONTACT,
+  HIP_THRUST_BENCH_EDGE,
+  HIP_THRUST_GRIP_WIDTH,
+  HIP_THRUST_PAD_RADIUS,
   MAX_ELBOW_FLEXION,
+  PULLUP_BAR,
+  PULLUP_GRIP_WIDTH,
+  pullupFingerOffset,
   rowBackMuscle,
   rowBackOffset,
   rowBackWeights,
+  shrugShoulderWeights,
+  shrugTrapOffset,
   rowMuscleTint,
   squatLegWeights,
   squatQuadAttachmentOffset,
@@ -214,6 +226,24 @@ test("press con mancuernas: arriba brazos al techo y extendidos, abajo abiertos 
   assert.ok(bottom.activation > top.activation);
 });
 
+test("press con mancuernas: el tinte de la cabeza larga del tríceps es más tenue en ambos brazos", () => {
+  const motion = EXERCISE_MOTIONS.dbBench;
+  for (const time of [0, 1.2, 2.3, 3, motion.cycle]) {
+    const pose = motion.pose(time);
+    for (const side of ["left", "right"]) {
+      const longHead = `Long head of ${side} triceps brachii`;
+      const tint = motion.muscleTint(longHead, pose[side]);
+      assert.match(longHead, motion.secondary);
+      assert.ok(tint > 0 && tint < 0.6 * pose[side].activation);
+      for (const head of ["Lateral", "Medial"]) {
+        const name = `${head} head of ${side} triceps brachii`;
+        assert.match(name, motion.secondary);
+        assert.equal(motion.muscleTint(name, pose[side]), undefined);
+      }
+    }
+  }
+});
+
 test("cada ejercicio entrega pose para ambos brazos durante todo el ciclo", () => {
   for (const motion of Object.values(EXERCISE_MOTIONS)) {
     for (let t = 0; t < motion.cycle; t += 0.3) {
@@ -277,6 +307,80 @@ test("inclinación: las piernas compensan para quedar verticales y el pie plano"
   const net = LATERAL_RAISE.lean + legs.extension + legs.kneeFlexion + legs.ankle;
   assert.ok(Math.abs(net) < 1e-9);
   assert.ok(deg(LATERAL_RAISE.lean) > 8 && deg(LATERAL_RAISE.lean) < 20);
+});
+
+test("dominadas: barra fija, agarre bilateral y alcance durante todo el ciclo", () => {
+  for (const motion of [EXERCISE_MOTIONS.pullup, EXERCISE_MOTIONS.chinup]) {
+  for (let frame = 0; frame <= 120; frame++) {
+    const pose = motion.pose(motion.cycle * frame / 120);
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(pose.bar[i] + pose.translation[i] - PULLUP_BAR[i]) < 1e-9);
+    assert.ok(pose.translation[1] > 0);
+    for (const side of ["right", "left"]) {
+      const { shoulder, elbow, wrist } = armJoints(side);
+      const { upperDir, foreDir, handPitch, handRoll, shoulderOffset } = pose[side];
+      const upperLength = Math.hypot(...elbow.map((v, i) => v - shoulder[i])) * RAW_TO_METERS;
+      const foreLength = Math.hypot(...wrist.map((v, i) => v - elbow[i])) * RAW_TO_METERS;
+      const wristPosition = shoulder.map((v, i) => v * RAW_TO_METERS + shoulderOffset[i] + upperDir[i] * upperLength + foreDir[i] * foreLength);
+      const sign = side === "right" ? -1 : 1;
+      const x = sign * 0.006 * Math.cos(handRoll) + 0.022 * Math.sin(handRoll);
+      const z = -sign * 0.006 * Math.sin(handRoll) + 0.022 * Math.cos(handRoll);
+      const palm = [wristPosition[0] + x, wristPosition[1] - 0.062 * Math.cos(handPitch) - z * Math.sin(handPitch), wristPosition[2] - 0.062 * Math.sin(handPitch) + z * Math.cos(handPitch)];
+      assert.ok((motion === EXERCISE_MOTIONS.pullup ? 1 : -1) * Math.cos(handPitch) * Math.cos(handRoll) > 0.99);
+      const grip = [sign * PULLUP_GRIP_WIDTH / 2, pose.bar[1], pose.bar[2]];
+      assert.ok(Math.hypot(...palm.map((v, i) => v - grip[i])) < 1e-8, `${side}, fase ${frame}`);
+    }
+  }
+  const initial = motion.pose(0);
+  assert.ok(Math.abs(initial.right.handRoll + initial.left.handRoll) < 1e-12);
+  assert.equal(Math.abs(initial.right.handRoll), motion === EXERCISE_MOTIONS.pullup ? Math.PI : 0);
+  assert.ok(motion.pose(0).right.flexion < 0.35);
+  assert.ok(motion.pose(1.4).right.flexion > 2);
+  assert.deepEqual(motion.pose(0), motion.pose(motion.cycle));
+  }
+});
+
+test("dominadas: el deltoides posterior se resalta desde el inicio del tirón", () => {
+  const motion = EXERCISE_MOTIONS.pullup;
+  for (const side of ["right", "left"]) {
+    const posterior = `Spinal part of ${side} deltoid`;
+    assert.match(posterior, motion.primary);
+    const tintAt = (time) => motion.muscleTint(posterior, motion.pose(time)[side]);
+    assert.ok(tintAt(0.65) > tintAt(0) + 0.5);
+    assert.ok(tintAt(1.4) > 0.85);
+    assert.equal(tintAt(motion.cycle), tintAt(0));
+    for (const part of ["Clavicular", "Acromial"]) {
+      const name = `${part} part of ${side} deltoid`;
+      assert.doesNotMatch(name, motion.primary);
+      assert.equal(motion.muscleTint(name, motion.pose(0.65)[side]), undefined);
+    }
+  }
+});
+
+test("dominadas: tinte ilustrativo distingue agarres sin alterar dorsal ni braquiorradial", () => {
+  const pronated = EXERCISE_MOTIONS.pullup, supine = EXERCISE_MOTIONS.chinup;
+  for (const time of [0, 0.7, 1.4, 2.5]) {
+    const p = pronated.pose(time).right, s = supine.pose(time).right;
+    for (const name of ["Long head of right biceps brachii", "Sternocostal part of right pectoralis major"]) {
+      assert.match(name, pronated.secondary);
+      assert.match(name, supine.secondary);
+      assert.ok(supine.muscleTint(name, s) > pronated.muscleTint(name, p));
+    }
+    const trap = "Ascending part of right trapezius";
+    assert.ok(pronated.muscleTint(trap, p) > supine.muscleTint(trap, s));
+    for (const name of ["Right latissimus dorsi", "Right brachioradialis"]) {
+      assert.equal(pronated.muscleTint(name, p), supine.muscleTint(name, s));
+    }
+    assert.equal(p.activation, s.activation);
+  }
+});
+
+test("dominadas: flexión distal conserva muñeca y acerca dedos a la palma", () => {
+  assert.deepEqual(pullupFingerOffset(-0.25, 0.85, 0.06), [0, 0, 0]);
+  const tip = pullupFingerOffset(-0.25, 0.75, 0.06);
+  assert.ok(tip[1] > 0.04 && tip[2] > 0.05);
+  assert.deepEqual(tip, pullupFingerOffset(0.25, 0.75, 0.06));
+  // Caja envolvente del rostro en el GLB: nariz en Z <= 0.1168 m.
+  assert.ok(PULLUP_BAR[2] - 0.014 - 0.1168 >= 0.009);
 });
 
 test("remo con barra: ambas manos conservan el agarre durante el ciclo", () => {
@@ -343,6 +447,47 @@ test("remo con barra: los redondos y el infraespinoso se anclan a escápula y h�
   }
 });
 
+test("encogimientos: los hombros suben juntos con codos largos y muñecas neutras", () => {
+  const motion = EXERCISE_MOTIONS.shrug;
+  const start = motion.pose(0);
+  const top = motion.pose(1.3);
+  assert.deepEqual(motion.pose(motion.cycle), start);
+  assert.deepEqual(motion.pose(1.6), top);
+  assert.ok(motion.pose(2.1).shoulderElevation > motion.pose(2.7).shoulderElevation);
+  assert.ok(top.right.shoulderOffset[1] > 0.045 && top.right.shoulderOffset[1] < 0.06);
+  assert.ok(top.right.activation > start.right.activation);
+  for (let frame = 0; frame <= 100; frame++) {
+    const pose = motion.pose(frame * motion.cycle / 100);
+    assert.deepEqual(pose.translation, start.translation);
+    assert.equal(pose.torso, undefined);
+    assert.equal(pose.headPitch, undefined);
+    assert.equal(pose.legs, undefined);
+    assert.equal(pose.right.shoulderOffset[1], pose.left.shoulderOffset[1]);
+    assert.ok(Math.abs(pose.right.shoulderOffset[0] + pose.left.shoulderOffset[0]) < 1e-12);
+    assert.equal(pose.right.scapulaRotation, -pose.left.scapulaRotation);
+    for (const side of ["right", "left"]) {
+      const arm = pose[side];
+      assert.deepEqual(arm.upperDir, start[side].upperDir);
+      assert.deepEqual(arm.foreDir, start[side].foreDir);
+      assert.ok(deg(arm.flexion) < 6);
+      assert.equal(arm.handPitch, 0);
+      assert.equal(arm.handRoll, (side === "right" ? 1 : -1) * Math.PI / 2);
+      assert.equal(arm.alignHandWithForearm, true);
+      assert.ok(Math.abs(arm.shoulderOffset[2]) < 0.005);
+    }
+  }
+});
+
+test("encogimientos: la cintura escapular sube con los anclajes cervicales fijos", () => {
+  assert.equal(shrugShoulderWeights("trapezius-upper", [550, 15400]).torso, 1);
+  assert.equal(shrugShoulderWeights("trapezius-upper", [1500, 14100]).scapula, 1);
+  assert.equal(shrugShoulderWeights("levator", [400, 15000]).torso, 1);
+  assert.equal(shrugShoulderWeights("levator", [1050, 13700]).scapula, 1);
+  assert.equal(Math.hypot(...shrugTrapOffset(0.055, 1.54, -0.067)), 0);
+  assert.equal(Math.hypot(...shrugTrapOffset(0.15, 1.41, -0.067)), 0);
+  assert.ok(shrugTrapOffset(0.065, 1.43, -0.067)[2] < -0.003);
+});
+
 test("remo con barra: sube hacia el abdomen y vuelve a la extensión", () => {
   const row = EXERCISE_MOTIONS.row;
   const bottom = row.pose(0);
@@ -352,6 +497,49 @@ test("remo con barra: sube hacia el abdomen y vuelve a la extensión", () => {
   assert.ok(bottom.bar[2] - top.bar[2] > 0.3);
   assert.deepEqual(row.pose(1.45), top);
   assert.deepEqual(row.pose(row.cycle), bottom);
+});
+
+test("búlgara: conserva los apoyos y las longitudes al intercambiar la pierna delantera", () => {
+  const motion = EXERCISE_MOTIONS.bulgarian;
+  const distance = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
+  for (const [lead, rear] of [["right", "left"], ["left", "right"]]) {
+    const top = motion.pose(0, lead);
+    const bottom = motion.pose(motion.cycle / 2, lead);
+    assert.deepEqual(motion.pose(motion.cycle, lead), top);
+    assert.ok(deg(top.legs[lead].kneeFlexion) < 30);
+    assert.ok(deg(bottom.legs[lead].kneeFlexion) > 95);
+    assert.ok(bottom.legs[rear].knee[1] > 0.06 && bottom.legs[rear].knee[1] < 0.15);
+    for (let frame = 0; frame <= 120; frame++) {
+      const pose = motion.pose(motion.cycle * frame / 120, lead);
+      assert.equal(pose[lead].holdsDumbbell, undefined);
+      assert.equal(pose[rear].holdsDumbbell, true);
+      assert.deepEqual(pose.legs[lead].ankle, top.legs[lead].ankle);
+      assert.equal(pose.legs[lead].footPitch, undefined);
+      assert.ok(pose.legs[lead].effort > pose.legs[rear].effort);
+      for (const side of [lead, rear]) {
+        const rest = legJoints(side);
+        const leg = pose.legs[side];
+        assert.ok(Math.abs(distance(leg.hip, leg.knee) - RAW_TO_METERS * distance(rest.hip, rest.knee)) < 1e-9);
+        assert.ok(Math.abs(distance(leg.knee, leg.ankle) - RAW_TO_METERS * distance(rest.knee, rest.ankle)) < 1e-9);
+      }
+      const { ankle, footPitch } = pose.legs[rear];
+      const [y, z] = BULGARIAN_INSTEP;
+      assert.ok(Math.abs(ankle[1] + y * Math.cos(footPitch) - z * Math.sin(footPitch) - BULGARIAN_SUPPORT.height) < 1e-9);
+      assert.ok(Math.abs(ankle[2] + y * Math.sin(footPitch) + z * Math.cos(footPitch) - BULGARIAN_SUPPORT.instepZ) < 1e-9);
+    }
+  }
+});
+
+test("búlgara: distingue el esfuerzo anterior y el agarre de la mancuerna", () => {
+  const motion = EXERCISE_MOTIONS.bulgarian;
+  const { left, right, legs } = motion.pose(2.1);
+  const tint = (name, side) => motion.muscleTint(name, side === "right" ? right : left, undefined, legs[side]);
+  assert.match("Right gluteus maximus", motion.primary);
+  assert.match("Right vastus lateralis", motion.primary);
+  assert.ok(tint("Right gluteus medius", "right") > tint("Left gluteus medius", "left"));
+  assert.ok(tint("Long head of right biceps femoris", "right") > tint("Short head of right biceps femoris", "right"));
+  assert.ok(tint("Left flexor digitorum profundus", "left") > 0);
+  assert.equal(tint("Right flexor digitorum profundus", "right"), null);
 });
 
 test("sentadilla: ambas plantas conservan su posición y los segmentos su longitud", () => {
@@ -377,6 +565,79 @@ test("sentadilla: ambas plantas conservan su posición y los segmentos su longit
   assert.ok(deg(bottom.legs.left.kneeFlexion) > 115);
   assert.ok(bottom.legs.left.hip[1] < bottom.legs.left.knee[1]);
   assert.deepEqual(squat.pose(squat.cycle), start);
+});
+
+test("hip thrust: la espalda alta pivota sobre la banca y ambas plantas quedan en el suelo", () => {
+  const motion = EXERCISE_MOTIONS.hipthrust;
+  const bottom = motion.pose(0);
+  const top = motion.pose(1.5);
+  const distance = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
+  const worldBar = ({ torso: { hip, lean }, bar: [x, y, z] }) => [
+    x, hip[1] + (y - 0.885) * Math.cos(lean) - (z - 0.005) * Math.sin(lean),
+    hip[2] + (y - 0.885) * Math.sin(lean) + (z - 0.005) * Math.cos(lean),
+  ];
+  let previousBar = worldBar(bottom);
+  for (let frame = 0; frame <= 120; frame++) {
+    const pose = motion.pose(motion.cycle * frame / 120);
+    const { hip, lean } = pose.torso;
+    const [, y, z] = HIP_THRUST_BACK_CONTACT;
+    const support = [0, hip[1] + (y - 0.885) * Math.cos(lean) - (z - 0.005) * Math.sin(lean),
+      hip[2] + (y - 0.885) * Math.sin(lean) + (z - 0.005) * Math.cos(lean)];
+    assert.ok(distance(support, HIP_THRUST_BENCH_EDGE) < 1e-9);
+    for (const side of ["right", "left"]) {
+      const leg = pose.legs[side];
+      const rest = legJoints(side);
+      assert.deepEqual(leg.ankle, bottom.legs[side].ankle);
+      assert.equal(leg.footYaw, bottom.legs[side].footYaw);
+      assert.ok(Math.abs(leg.ankle[1] - rest.ankle[1] * RAW_TO_METERS + 0.0041) < 1e-9);
+      assert.ok(Math.abs(distance(leg.hip, leg.knee) - distance(rest.hip, rest.knee) * RAW_TO_METERS) < 1e-9);
+      assert.ok(Math.abs(distance(leg.knee, leg.ankle) - distance(rest.knee, rest.ankle) * RAW_TO_METERS) < 1e-9);
+    }
+    const bar = worldBar(pose);
+    assert.ok(distance(bar, previousBar) < 0.014);
+    previousBar = bar;
+  }
+  assert.ok(bottom.legs.right.knee[1] - bottom.torso.hip[1] > 0.21);
+  assert.ok(Math.abs(top.legs.right.knee[1] - top.torso.hip[1]) < 0.025);
+  assert.ok(Math.abs(top.legs.right.knee[2] - top.legs.right.ankle[2]) < 0.05);
+  assert.equal(top.torso.lean, -Math.PI / 2);
+  assert.ok(worldBar(top)[1] - worldBar(bottom)[1] > 0.20);
+  assert.deepEqual(motion.pose(motion.cycle), bottom);
+});
+
+test("hip thrust: almohadilla en el pliegue, agarre continuo y énfasis en glúteo mayor", () => {
+  const motion = EXERCISE_MOTIONS.hipthrust;
+  for (const [time, surfaceY, surfaceZ] of [[0, 0.9413, 0.1076], [1.5, 0.9134, 0.0965]]) {
+    const { bar: [, y, z] } = motion.pose(time);
+    // Vértices de contacto del oblicuo externo, en el espacio de reposo del GLB.
+    assert.ok(Math.abs(Math.hypot(y - surfaceY, z - surfaceZ) - HIP_THRUST_PAD_RADIUS) < 0.004);
+  }
+  for (let frame = 0; frame <= 120; frame++) {
+    const pose = motion.pose(motion.cycle * frame / 120);
+    for (const side of ["right", "left"]) {
+      const { upperDir, foreDir, handPitch, handRoll } = pose[side];
+      const { shoulder, elbow, wrist } = armJoints(side);
+      const upperLength = Math.hypot(...elbow.map((v, i) => v - shoulder[i])) * RAW_TO_METERS;
+      const foreLength = Math.hypot(...wrist.map((v, i) => v - elbow[i])) * RAW_TO_METERS;
+      const wristPosition = shoulder.map((v, i) => v * RAW_TO_METERS + upperDir[i] * upperLength + foreDir[i] * foreLength);
+      const sign = side === "right" ? -1 : 1;
+      const x = sign * 0.006 * Math.cos(handRoll) + 0.022 * Math.sin(handRoll);
+      const z = -sign * 0.006 * Math.sin(handRoll) + 0.022 * Math.cos(handRoll);
+      const palmY = wristPosition[1] - 0.062 * Math.cos(handPitch) - z * Math.sin(handPitch);
+      const palmZ = wristPosition[2] - 0.062 * Math.sin(handPitch) + z * Math.cos(handPitch);
+      assert.ok(Math.hypot(wristPosition[0] + x - sign * HIP_THRUST_GRIP_WIDTH / 2,
+        palmY - pose.bar[1], palmZ - pose.bar[2]) < 1e-8, `${side}, fase ${frame}`);
+      assert.ok(Math.cos(handPitch) * Math.cos(handRoll) < -0.9);
+    }
+  }
+  assert.match("Right gluteus maximus", motion.primary);
+  assert.doesNotMatch("Right gluteus medius", motion.primary);
+  assert.match("Right semimembranosus", motion.secondary);
+  assert.ok(motion.pose(1.5).legEffort > motion.pose(0).legEffort);
+  assert.ok(motion.pose(1.5).headPitch > motion.pose(0).headPitch);
+  assert.deepEqual(headWeights([0, 13500]), { torso: 1, head: 0 });
+  assert.deepEqual(headWeights([200, 14400]), { torso: 0.5, head: 0.5 });
+  assert.deepEqual(headWeights([200, 15400]), { torso: 0, head: 1 });
 });
 
 test("sentadilla: separa inserciones del cuádriceps, aductor mayor y pantorrilla", () => {

@@ -416,17 +416,20 @@ function rowHeightAt(seconds) {
   return 1 - ease((t - 1.45) / 1.95);
 }
 
-function gripArmPose(side, bar, gripWidth, handPitch, shoulderOffset, pole) {
+function gripArmPose(side, bar, gripWidth, handPitch, shoulderOffset, pole, handRoll = 0) {
   const sign = side === "right" ? -1 : 1;
   const joints = armJoints(side);
   const shoulder = joints.shoulder.map((value, i) => value * RAW_TO_METERS + shoulderOffset[i]);
   const upperLength = Math.hypot(...sub(joints.elbow, joints.shoulder)) * RAW_TO_METERS;
   const foreLength = Math.hypot(...sub(joints.wrist, joints.elbow)) * RAW_TO_METERS;
   const grip = [sign * gripWidth / 2, bar[1], bar[2]];
-  // La mano conserva el agarre prono. El eje de la barra coincide con X
-  // y el centro de la palma queda un poco más allá de la muñeca.
+  // El offset se transforma igual que la malla: giro local longitudinal Y,
+  // seguido del pitch X. Así la palma permanece en el objetivo de agarre.
   const c = Math.cos(handPitch), s = Math.sin(handPitch);
-  const wrist = sub(grip, [sign * 0.006, -0.062 * c - 0.022 * s, -0.062 * s + 0.022 * c]);
+  const cr = Math.cos(handRoll), sr = Math.sin(handRoll);
+  const x = sign * 0.006 * cr + 0.022 * sr;
+  const z = -sign * 0.006 * sr + 0.022 * cr;
+  const wrist = sub(grip, [x, -0.062 * c - z * s, -0.062 * s + z * c]);
 
   // Triángulo hombro-codo-muñeca. El codo se abre ligeramente y se dirige
   // hacia la cadera mientras conservamos la longitud de ambos segmentos.
@@ -444,6 +447,7 @@ function gripArmPose(side, bar, gripWidth, handPitch, shoulderOffset, pole) {
     foreDir,
     shoulderOffset,
     handPitch,
+    handRoll,
     flexion: Math.acos(Math.min(1, Math.max(-1, dot(upperDir, foreDir)))),
   };
 }
@@ -455,6 +459,36 @@ function rowArmPose(side, bar, height) {
   return { ...arm, activation: 0.3 + 0.7 * height };
 }
 
+// Barra fija en el mundo; los objetivos del agarre se expresan en el espacio
+// del cuerpo, que asciende durante la fase concéntrica.
+export const PULLUP_BAR = [0, 1.95, 0.14];
+export const PULLUP_GRIP_WIDTH = 0.66;
+const PULLUP_CYCLE = 4;
+
+// Flexión localizada en coordenadas de reposo, antes del skinning. Las
+// falanges y tendones distales se curvan hacia la palma; la muñeca queda fija.
+export function pullupFingerOffset(x, y, z) {
+  const pivotY = 0.815, pivotZ = 0.060;
+  const angle = -1.35 * (1 - smoothstep(0.775, pivotY, y));
+  const dy = y - pivotY, dz = z - pivotZ;
+  return [0, dy * Math.cos(angle) - dz * Math.sin(angle) - dy,
+    dy * Math.sin(angle) + dz * Math.cos(angle) - dz];
+}
+
+function pullupPose(seconds, pronated = true) {
+  const t = ((seconds % PULLUP_CYCLE) + PULLUP_CYCLE) % PULLUP_CYCLE;
+  const height = t < 1.4 ? ease(t / 1.4) : t < 1.8 ? 1 : 1 - ease((t - 1.8) / 2.2);
+  const translation = [0, lerp(pronated ? 0.078 : 0.09, 0.45, height), 0];
+  const localBar = [PULLUP_BAR[0], PULLUP_BAR[1] - translation[1], PULLUP_BAR[2]];
+  const arm = (side) => ({
+    ...gripArmPose(side, localBar, PULLUP_GRIP_WIDTH, Math.PI, [0, 0, 0],
+      [side === "right" ? -0.7 : 0.7, -1, -0.35], pronated ? (side === "right" ? -Math.PI : Math.PI) : 0),
+    activation: lerp(0.3, 1, height),
+  });
+  const leg = { extension: 0, abduction: 0.03, kneeFlexion: 0.15, ankle: 0 };
+  return { right: arm("right"), left: arm("left"), legs: { right: leg, left: leg }, translation, bar: localBar };
+}
+
 export function rowMuscleTint(meshName, arm, backContraction) {
   // Valores de visualización. La flexión del codo y la retracción
   // escapular tienen perfiles distintos durante la repetición.
@@ -462,6 +496,60 @@ export function rowMuscleTint(meshName, arm, backContraction) {
   if (/biceps brachii|brachialis/i.test(meshName)) return lerp(0.14, 0.77, elbow);
   if (/brachioradialis/i.test(meshName)) return lerp(0.16, 0.72, elbow);
   if (rowBackMuscle(meshName) === "trapezius-lower") return lerp(0.19, 0.74, backContraction);
+  return undefined;
+}
+
+const SHRUG_CYCLE = 3.7;
+const DUMBBELL_GRIP_MUSCLES = /flexor (digitorum (?:superficialis|profundus)|pollicis longus)|opponens pollicis/i;
+
+export function shrugShoulderWeights(muscle, [rawX, rawY]) {
+  const x = Math.abs(rawX) * RAW_TO_METERS;
+  const y = rawY * RAW_TO_METERS;
+  if (muscle === "levator") {
+    const scapula = smoothstep(0.043, 0.096, x) * (1 - smoothstep(1.395, 1.49, y));
+    return { torso: 1 - scapula, scapula };
+  }
+  const { scapula: lateral } = rowBackWeights(muscle, [rawX, rawY]);
+  // El trapecio superior conserva el anclaje cervical y acompaña al acromion.
+  const cervical = 1 - smoothstep(1.40, 1.53, y);
+  const scapula = lateral * lerp(cervical, 1, smoothstep(0.075, 0.127, x));
+  return { torso: 1 - scapula, scapula };
+}
+
+export function shrugTrapOffset(x, y, z) {
+  const { scapula } = shrugShoulderWeights("trapezius-upper", [x / RAW_TO_METERS, y / RAW_TO_METERS]);
+  const belly = 4 * scapula * (1 - scapula);
+  const posterior = 1 - smoothstep(-0.062, -0.023, z);
+  return [0, 0.004 * belly, -0.006 * belly * posterior];
+}
+
+function shrugPose(seconds) {
+  const t = ((seconds % SHRUG_CYCLE) + SHRUG_CYCLE) % SHRUG_CYCLE;
+  const height = ease((t - 0.18) / 1.02) * (1 - ease((t - 1.65) / 1.72));
+  const elevation = 0.39 * height;
+  const clavicleReach = 0.137; // Del extremo medial de la clavícula al hombro del GLB.
+  const arm = (side) => {
+    const sign = side === "right" ? -1 : 1;
+    const upperDir = unit([sign * 0.21, -1, -0.035]);
+    const foreDir = unit([sign * 0.16, -1, 0.04]);
+    return {
+      upperDir, foreDir,
+      shoulderOffset: [sign * clavicleReach * (Math.cos(elevation) - 1), clavicleReach * Math.sin(elevation), -0.004 * height],
+      scapulaRotation: sign * 0.20 * height,
+      handPitch: 0,
+      handRoll: -sign * Math.PI / 2,
+      alignHandWithForearm: true,
+      flexion: Math.acos(dot(upperDir, foreDir)),
+      activation: lerp(0.26, 0.94, height),
+    };
+  };
+  return { right: arm("right"), left: arm("left"), translation: [0, -0.0041, 0], shoulderElevation: height };
+}
+
+function shrugMuscleTint(name, arm) {
+  if (DUMBBELL_GRIP_MUSCLES.test(name)) return 0.24;
+  if (/ascending part of .*trapezius/i.test(name)) return 0.18 * arm.activation;
+  if (/transverse part of .*trapezius/i.test(name)) return 0.43 * arm.activation;
   return undefined;
 }
 
@@ -487,13 +575,7 @@ function squatLegPose(side, depth) {
   const thighPitch = lerp(0.05, 1.63, depth);
   const thighSagittal = Math.sqrt(thighLength ** 2 - (knee[0] - hipX) ** 2);
   const hip = [hipX, knee[1] + thighSagittal * Math.cos(thighPitch), knee[2] - thighSagittal * Math.sin(thighPitch)];
-  const thighDir = unit(sub(knee, hip));
-  const shinDir = unit(sub(ankle, knee));
-  return {
-    hip, knee, ankle, thighDir, shinDir,
-    footYaw: sign * 0.20,
-    kneeFlexion: Math.acos(Math.min(1, Math.max(-1, dot(thighDir, shinDir)))),
-  };
+  return plantedLegPose(hip, knee, ankle, sign * 0.20);
 }
 
 export function squatMuscle(meshName) {
@@ -584,6 +666,155 @@ function squatPose(seconds) {
   return { right: arm("right"), left: arm("left"), legs, bar: SQUAT_BAR, torso: { hip, lean }, legEffort };
 }
 
+const BULGARIAN_CYCLE = 4.2;
+export const BULGARIAN_SUPPORT = { height: 0.31, frontZ: -0.58, instepZ: -0.64 };
+// Punto de apoyo del dorso del pie, relativo al tobillo en reposo.
+export const BULGARIAN_INSTEP = [-0.044, 0.143];
+
+function bulgarianLeadLeg(side, depth) {
+  const sign = side === "right" ? -1 : 1;
+  const joints = legJoints(side);
+  const thighLength = Math.hypot(...sub(joints.knee, joints.hip)) * RAW_TO_METERS;
+  const shinLength = Math.hypot(...sub(joints.ankle, joints.knee)) * RAW_TO_METERS;
+  const ankle = [sign * 0.122, joints.ankle[1] * RAW_TO_METERS - 0.0041, 0.245];
+  const shinPitch = lerp(0.07, 0.47, depth);
+  const kneeOut = 0.012;
+  const shinSagittal = Math.sqrt(shinLength ** 2 - kneeOut ** 2);
+  const knee = [
+    ankle[0] + sign * kneeOut,
+    ankle[1] + shinSagittal * Math.cos(shinPitch),
+    ankle[2] + shinSagittal * Math.sin(shinPitch),
+  ];
+  const hipX = joints.hip[0] * RAW_TO_METERS;
+  const thighPitch = lerp(0.36, 1.51, depth);
+  const thighSagittal = Math.sqrt(thighLength ** 2 - (knee[0] - hipX) ** 2);
+  const hip = [hipX, knee[1] + thighSagittal * Math.cos(thighPitch), knee[2] - thighSagittal * Math.sin(thighPitch)];
+  return plantedLegPose(hip, knee, ankle, sign * 0.08);
+}
+
+function bulgarianRearLeg(side, centerHip, depth) {
+  const sign = side === "right" ? -1 : 1;
+  const joints = legJoints(side);
+  const hip = [joints.hip[0] * RAW_TO_METERS, centerHip[1], centerHip[2]];
+  const footPitch = lerp(2.10, 2.78, depth);
+  const [instepY, instepZ] = BULGARIAN_INSTEP;
+  const sin = Math.sin(footPitch), cos = Math.cos(footPitch);
+  const ankle = [sign * 0.117, BULGARIAN_SUPPORT.height - instepY * cos + instepZ * sin,
+    BULGARIAN_SUPPORT.instepZ - instepY * sin - instepZ * cos];
+  const thighLength = Math.hypot(...sub(joints.knee, joints.hip)) * RAW_TO_METERS;
+  const shinLength = Math.hypot(...sub(joints.ankle, joints.knee)) * RAW_TO_METERS;
+  const thighSagittal = Math.sqrt(thighLength ** 2 - (ankle[0] - hip[0]) ** 2);
+  const dy = hip[1] - ankle[1], dz = hip[2] - ankle[2];
+  const distance = Math.hypot(dy, dz);
+  const along = (shinLength ** 2 - thighSagittal ** 2 + distance ** 2) / (2 * distance);
+  const below = Math.sqrt(shinLength ** 2 - along ** 2);
+  // Intersección inferior: la rodilla desciende por delante del banco.
+  const knee = [ankle[0], ankle[1] + (along * dy - below * dz) / distance,
+    ankle[2] + (along * dz + below * dy) / distance];
+  return { ...plantedLegPose(hip, knee, ankle, 0), footPitch };
+}
+
+function plantedLegPose(hip, knee, ankle, footYaw) {
+  const thighDir = unit(sub(knee, hip));
+  const shinDir = unit(sub(ankle, knee));
+  return { hip, knee, ankle, thighDir, shinDir, footYaw,
+    kneeFlexion: Math.acos(Math.max(-1, Math.min(1, dot(thighDir, shinDir)))) };
+}
+
+function bulgarianPose(seconds, leadSide = "right") {
+  const rearSide = leadSide === "right" ? "left" : "right";
+  const t = ((seconds % BULGARIAN_CYCLE) + BULGARIAN_CYCLE) % BULGARIAN_CYCLE;
+  const depth = t < 2.35 ? ease((t - 0.25) / 1.85) : 1 - ease((t - 2.35) / 1.55);
+  const lean = lerp(0.10, 0.30, depth);
+  const lead = bulgarianLeadLeg(leadSide, depth);
+  const hip = [0, lead.hip[1], lead.hip[2]];
+  const effort = 0.24 + 0.57 * depth + (t >= 2.35 ? 0.24 * Math.sin(Math.PI * depth) : 0);
+  const arm = (side) => {
+    const sign = side === "right" ? -1 : 1;
+    const y = -Math.cos(lean), z = Math.sin(lean);
+    const upperDir = unit([sign * 0.18, y, z]);
+    const activation = 0.28;
+    if (side === leadSide) return { upperDir, activation, flexion: 0.12 };
+    const foreDir = unit([sign * 0.08, y, z + 0.08]);
+    return { upperDir, foreDir, handPitch: -lean, handRoll: -sign * Math.PI / 2,
+      flexion: Math.acos(dot(upperDir, foreDir)), activation, holdsDumbbell: true };
+  };
+  return {
+    right: arm("right"), left: arm("left"), torso: { hip, lean },
+    legs: {
+      [leadSide]: { ...lead, effort, leading: true },
+      [rearSide]: { ...bulgarianRearLeg(rearSide, hip, depth), effort: 0.16 + 0.18 * effort, leading: false },
+    },
+  };
+}
+
+const BULGARIAN_TRUNK = /erector spinae|longissimus|iliocostalis|multifidus|(?:internal|external) oblique/i;
+const BULGARIAN_ASSIST = /adductor magnus|soleus|gastrocnemius|biceps femoris|semitendinosus|semimembranosus/i;
+
+function bulgarianMuscleTint(name, arm, _backContraction, leg) {
+  if (DUMBBELL_GRIP_MUSCLES.test(name)) return arm.holdsDumbbell ? 0.34 : null;
+  if (BULGARIAN_TRUNK.test(name)) return 0.29;
+  if (/gluteus medius/i.test(name)) return leg.leading ? 0.29 + 0.14 * leg.effort : 0.16;
+  if (/short head.*biceps femoris/i.test(name)) return 0.26 * leg.effort;
+  if (BULGARIAN_ASSIST.test(name)) return 0.54 * leg.effort;
+  return undefined;
+}
+
+const HIP_THRUST_CYCLE = 4;
+export const HIP_THRUST_BENCH_EDGE = [0, 0.372, -0.38];
+export const HIP_THRUST_BACK_CONTACT = [0, 1.285, -0.105];
+export const HIP_THRUST_GRIP_WIDTH = 0.52;
+export const HIP_THRUST_PAD_RADIUS = 0.039;
+export const HEAD_PIVOT = [0, 1.473, -0.013];
+const HIP_THRUST_SOLE_Y = 0.0041; // Punto inferior de la planta en el GLB.
+
+export function headWeights([, y]) {
+  const head = smoothstep(13800, 15000, y);
+  return { torso: 1 - head, head };
+}
+
+function hipThrustLegPose(side, centerHip) {
+  const joints = legJoints(side);
+  const sign = side === "right" ? -1 : 1;
+  const hip = [joints.hip[0] * RAW_TO_METERS, centerHip[1], centerHip[2]];
+  const ankle = [sign * 0.154, joints.ankle[1] * RAW_TO_METERS - HIP_THRUST_SOLE_Y, 0.405];
+  const thighLength = Math.hypot(...sub(joints.knee, joints.hip)) * RAW_TO_METERS;
+  const shinLength = Math.hypot(...sub(joints.ankle, joints.knee)) * RAW_TO_METERS;
+  const thighSagittal = Math.sqrt(thighLength ** 2 - (ankle[0] - hip[0]) ** 2);
+  // Intersección superior de los arcos de fémur y tibia en el plano sagital.
+  const dy = hip[1] - ankle[1], dz = hip[2] - ankle[2];
+  const distance = Math.hypot(dy, dz);
+  const along = (shinLength ** 2 - thighSagittal ** 2 + distance ** 2) / (2 * distance);
+  const above = Math.sqrt(shinLength ** 2 - along ** 2);
+  const knee = [ankle[0], ankle[1] + (along * dy - above * dz) / distance,
+    ankle[2] + (along * dz + above * dy) / distance];
+  return plantedLegPose(hip, knee, ankle, sign * 0.14);
+}
+
+function hipThrustPose(seconds) {
+  const t = ((seconds % HIP_THRUST_CYCLE) + HIP_THRUST_CYCLE) % HIP_THRUST_CYCLE;
+  const height = t < 1.75 ? ease((t - 0.25) / 1.1) : 1 - ease((t - 1.75) / 1.9);
+  const lean = lerp(-0.98, -Math.PI / 2, height);
+  const cos = Math.cos(lean), sin = Math.sin(lean);
+  const backToHipY = RIGHT_LEG.hip[1] * RAW_TO_METERS - HIP_THRUST_BACK_CONTACT[1];
+  const backToHipZ = RIGHT_LEG.hip[2] * RAW_TO_METERS - HIP_THRUST_BACK_CONTACT[2];
+  const hip = [0, HIP_THRUST_BENCH_EDGE[1] + cos * backToHipY - sin * backToHipZ,
+    HIP_THRUST_BENCH_EDGE[2] + sin * backToHipY + cos * backToHipZ];
+  const legs = { right: hipThrustLegPose("right", hip), left: hipThrustLegPose("left", hip) };
+  // El apoyo de la barra se expresa en el espacio del torso para que ambos
+  // giren juntos. Abajo se acerca al abdomen al cerrarse el pliegue.
+  const bar = [0, lerp(0.931, 0.891, height), lerp(0.147, 0.129, height)];
+  const arm = (side) => {
+    const sign = side === "right" ? -1 : 1;
+    return { ...gripArmPose(side, bar, HIP_THRUST_GRIP_WIDTH, 0.3, [0, 0, 0],
+      [sign * 0.75, -0.35, -1], sign * Math.PI), activation: 0.2 };
+  };
+  return {
+    right: arm("right"), left: arm("left"), legs, bar, torso: { hip, lean },
+    headPitch: lerp(0.12, 0.34, height), legEffort: lerp(0.32, 0.94, height),
+  };
+}
+
 const CALF_CYCLE = 4;
 export const CALF_STEP_HEIGHT = 0.12;
 // Centro del antepié en el GLB, a la altura de los metatarsianos.
@@ -640,7 +871,42 @@ function calfPose(seconds) {
   };
 }
 
+function pullupMuscleTint(meshName, arm, supine) {
+  if (/spinal part of (?:left|right) deltoid/i.test(meshName)) {
+    // Énfasis visual desde que el húmero empieza a descender respecto al torso.
+    return lerp(0.32, 0.89, 1 - smoothstep(0.20, 0.82, arm.upperDir[1]));
+  }
+  // Diferencias ilustrativas, no porcentajes de activación electromiográfica.
+  if (/biceps brachii|pectoralis major/i.test(meshName)) return arm.activation * (supine ? 0.66 : 0.56);
+  if (/ascending part of (?:left|right) trapezius/i.test(meshName)) return arm.activation * (supine ? 0.56 : 0.66);
+  return undefined;
+}
+
 export const EXERCISE_MOTIONS = {
+  pullup: {
+    label: "Dominadas pronadas",
+    cycle: PULLUP_CYCLE,
+    posture: "hanging",
+    equipment: "pullup-bar",
+    primary: /latissimus dorsi|teres major|spinal part of (?:left|right) deltoid/i,
+    secondary: /biceps brachii|brachialis|brachioradialis|rhomboid|ascending part of (?:left|right) trapezius|pectoralis major/i,
+    stabilizers: /trapezius|deltoid|infraspinatus|teres minor|rectus abdominis|oblique/i,
+    videoDriven: false,
+    muscleTint: (name, arm) => pullupMuscleTint(name, arm, false),
+    pose: pullupPose,
+  },
+  chinup: {
+    label: "Dominadas supinas",
+    cycle: PULLUP_CYCLE,
+    posture: "hanging",
+    equipment: "pullup-bar",
+    primary: /latissimus dorsi|teres major|spinal part of (?:left|right) deltoid/i,
+    secondary: /biceps brachii|brachialis|brachioradialis|rhomboid|ascending part of (?:left|right) trapezius|pectoralis major/i,
+    stabilizers: /trapezius|deltoid|infraspinatus|teres minor|rectus abdominis|oblique/i,
+    videoDriven: false,
+    muscleTint: (name, arm) => pullupMuscleTint(name, arm, true),
+    pose: (seconds) => pullupPose(seconds, false),
+  },
   curl: {
     label: "Curl de bíceps",
     cycle: 3.6,
@@ -663,11 +929,15 @@ export const EXERCISE_MOTIONS = {
     cycle: 3.6,
     posture: "supine",
     primary: /pectoralis major/i,
-    // Deltoides anterior y tríceps ayudan; se encienden a 60 %.
     secondary: /(clavicular part of (left|right) deltoid|triceps brachii)/i,
     relaxed: null,
     gripAxis: [1, 0, 0], // agarre prono: mango de lado a lado del cuerpo
     videoDriven: false,
+    muscleTint(name, arm) {
+      // Tinte ilustrativo para la cabeza larga (Wakahara et al., 2013, fig. 4B).
+      if (/^long head of (?:left|right) triceps brachii$/i.test(name)) return 0.4 * arm.activation;
+      return undefined;
+    },
     pose(seconds) {
       const depth = benchDepthAt(seconds);
       return {
@@ -708,6 +978,7 @@ export const EXERCISE_MOTIONS = {
     secondary: /biceps brachii|brachialis|brachioradialis|spinal part of (?:left|right) deltoid|ascending part of (?:left|right) trapezius/i,
     stabilizers: /descending part of (?:left|right) trapezius|infraspinatus|teres minor|subscapularis|supraspinatus|erector spinae|longissimus|iliocostalis/i,
     videoDriven: false,
+    muscleTint: rowMuscleTint,
     pose(seconds) {
       const height = rowHeightAt(seconds);
       const bar = [0, lerp(1.11, 1.12, height), lerp(0.50, 0.16, height)];
@@ -721,6 +992,18 @@ export const EXERCISE_MOTIONS = {
       };
     },
   },
+  shrug: {
+    label: "Encogimientos de trapecio con mancuernas",
+    cycle: SHRUG_CYCLE,
+    posture: "shrug",
+    equipment: "dumbbells",
+    primary: /descending part of .*trapezius/i,
+    secondary: /levator scapulae|(?:transverse|ascending) part of .*trapezius/i,
+    stabilizers: DUMBBELL_GRIP_MUSCLES,
+    videoDriven: false,
+    muscleTint: shrugMuscleTint,
+    pose: shrugPose,
+  },
   squat: {
     label: "Sentadilla con barra",
     cycle: SQUAT_CYCLE,
@@ -731,6 +1014,27 @@ export const EXERCISE_MOTIONS = {
     stabilizers: /gluteus medius|erector spinae|longissimus|iliocostalis|multifidus|trapezius|rectus abdominis|oblique/i,
     videoDriven: false,
     pose: squatPose,
+  },
+  bulgarian: {
+    label: "Sentadilla búlgara con mancuerna",
+    cycle: BULGARIAN_CYCLE,
+    posture: "bulgarian",
+    primary: /vastus|rectus femoris|gluteus maximus/i,
+    secondary: BULGARIAN_ASSIST,
+    stabilizers: new RegExp(`gluteus medius|${BULGARIAN_TRUNK.source}|${DUMBBELL_GRIP_MUSCLES.source}`, "i"),
+    videoDriven: false,
+    muscleTint: bulgarianMuscleTint,
+    pose: bulgarianPose,
+  },
+  hipthrust: {
+    label: "Hip thrust con barra",
+    cycle: HIP_THRUST_CYCLE,
+    posture: "hipthrust",
+    equipment: "barbell",
+    primary: /gluteus maximus/i,
+    secondary: /biceps femoris|semitendinosus|semimembranosus/i,
+    videoDriven: false,
+    pose: hipThrustPose,
   },
   calf: {
     label: "Elevación de talones de pie",

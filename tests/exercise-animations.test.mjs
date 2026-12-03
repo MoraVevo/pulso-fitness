@@ -19,9 +19,35 @@ test("cada animación apunta a un ejercicio del catálogo y a un ejercicio del l
 });
 
 test("animationUrl abre el laboratorio incrustado o devuelve null", () => {
+  assert.equal(animationUrl("pullup"), "animation-lab.html?ejercicio=dominadas&embed=1");
+  assert.equal(animationUrl("chinup"), "animation-lab.html?ejercicio=dominadasSupinas&embed=1");
   assert.equal(animationUrl("lateral"), "animation-lab.html?ejercicio=laterales&embed=1");
   assert.equal(animationUrl("squat"), "animation-lab.html?ejercicio=sentadilla&embed=1");
   assert.equal(animationUrl("cable-lateral"), null);
+});
+
+test("dominadas aparece en el laboratorio y en la guía de dorsales", () => {
+  const html = fs.readFileSync(new URL("../dist/animation-lab.html", import.meta.url), "utf8");
+  assert.match(html, /data-exercise="pullup"/);
+  assert.match(html, /data-exercise="chinup"/);
+  for (const id of ["pullup", "chinup"]) {
+    const entry = exercisesForMuscleRegion("Espalda", "lats").find(({ exercise }) => exercise.id === id);
+    assert.ok(entry);
+    assert.equal(entry.role, "direct");
+  }
+});
+
+test("el hip thrust con barra aparece como directo en el glúteo mayor", () => {
+  const html = fs.readFileSync(new URL("../dist/animation-lab.html", import.meta.url), "utf8");
+  assert.match(html, /data-exercise="hipthrust"/);
+  assert.equal(animationUrl("hipthrust"), "animation-lab.html?ejercicio=hipthrust&embed=1");
+  assert.equal(animationUrl("machine-hipthrust"), null);
+  const glutes = animatedFirst(exercisesForMuscleRegion("Glúteos", "glute-max"));
+  assert.equal(glutes.find(({ exercise }) => exercise.id === "hipthrust").role, "direct");
+  const { group, region } = muscleInfo("Right semimembranosus", {});
+  const hamstrings = animatedFirst(exercisesForMuscleRegion(group, region));
+  assert.equal(hamstrings[0].role, "direct");
+  assert.equal(hamstrings.find(({ exercise }) => exercise.id === "hipthrust").role, "indirect");
 });
 
 test("animatedFirst pone primero los animados y conserva el orden dentro de cada grupo", () => {
@@ -47,6 +73,14 @@ test("en la espalda, el remo con barra encabeza la lista", () => {
   }
 });
 
+test("los encogimientos abren su animación desde el trapecio superior", () => {
+  const html = fs.readFileSync(new URL("../dist/animation-lab.html", import.meta.url), "utf8");
+  assert.match(html, /data-exercise="shrug"/);
+  assert.equal(animationUrl("shrug"), "animation-lab.html?ejercicio=encogimientos&embed=1");
+  const entry = exercisesForMuscleRegion("Trapecios", "trap-upper").find(({ exercise }) => exercise.id === "shrug");
+  assert.equal(entry?.role, "direct");
+});
+
 test("la sentadilla abre la lista al seleccionar cada músculo que trabaja directamente", () => {
   for (const mesh of ["Left rectus femoris", "Left vastus lateralis", "Left vastus medialis",
     "Left vastus intermedius", "Left gluteus maximus", "Left adductor magnus"]) {
@@ -66,6 +100,16 @@ test("la sentadilla conserva su lugar como indirecta en sóleo y lumbares", () =
     assert.ok(squatIndex > 0);
     assert.equal(list[squatIndex].role, "indirect");
     assert.ok(list.slice(0, squatIndex).some(({ role }) => role === "direct"));
+  }
+});
+
+test("la búlgara abre su animación desde cuádriceps y glúteo mayor", () => {
+  const html = fs.readFileSync(new URL("../dist/animation-lab.html", import.meta.url), "utf8");
+  assert.match(html, /data-exercise="bulgarian"/);
+  assert.equal(animationUrl("bulgarian"), "animation-lab.html?ejercicio=bulgara&embed=1");
+  for (const [group, region] of [["Cuádriceps", "vastus-lateral"], ["Glúteos", "glute-max"]]) {
+    const entry = exercisesForMuscleRegion(group, region).find(({ exercise }) => exercise.id === "bulgarian");
+    assert.equal(entry?.role, "direct");
   }
 });
 

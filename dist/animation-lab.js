@@ -16,15 +16,22 @@ import {
   legWeights,
   calfLegWeights,
   calfMuscleOffset,
+  BULGARIAN_SUPPORT,
   CALF_FOREFOOT,
   CALF_STEP_HEIGHT,
+  HEAD_PIVOT,
+  HIP_THRUST_BENCH_EDGE,
+  HIP_THRUST_PAD_RADIUS,
+  headWeights,
   isGirdleMuscle,
   restUpperDir,
   rowBackMuscle,
   rowBackOffset,
   rowBackWeights,
   rowHasRelief,
-  rowMuscleTint,
+  shrugShoulderWeights,
+  shrugTrapOffset,
+  pullupFingerOffset,
   squatMuscle,
   squatMuscleOffset,
   squatLegWeights,
@@ -72,6 +79,11 @@ function buildSkeleton() {
   root.name = "torso";
   const bones = [root];
   const add = (bone) => { bones.push(bone); return bones.length - 1; };
+  const head = new THREE.Bone();
+  head.name = "head";
+  head.position.set(...HEAD_PIVOT);
+  root.add(head);
+  const neck = { head, index: { torso: 0, head: add(head) } };
   const arms = {};
   const legs = {};
   for (const side of SIDES) {
@@ -149,7 +161,7 @@ function buildSkeleton() {
     };
   }
   root.updateMatrixWorld(true);
-  return { root, skeleton: new THREE.Skeleton(bones), arms, legs };
+  return { root, skeleton: new THREE.Skeleton(bones), neck, arms, legs };
 }
 
 function armFrame(direction, normal) {
@@ -274,6 +286,28 @@ function buildBench() {
   return bench;
 }
 
+function buildSupportBench([x, height, edgeZ], width) {
+  const bench = new THREE.Group();
+  const depth = 0.36;
+  const padThickness = 0.065;
+  const pad = new THREE.Mesh(
+    new THREE.BoxGeometry(width, padThickness, depth),
+    new THREE.MeshStandardMaterial({ color: 0x1f2a3a, roughness: 0.7 }),
+  );
+  pad.position.set(x, height - padThickness / 2, edgeZ - depth / 2);
+  bench.add(pad);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a929c, roughness: 0.35, metalness: 0.7 });
+  const legHeight = height - padThickness;
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.055, legHeight, 0.055), steel);
+    leg.position.set(x + side * (width / 2 - 0.09), legHeight / 2, pad.position.z);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.33), steel);
+    foot.position.set(leg.position.x, 0.014, pad.position.z);
+    bench.add(leg, foot);
+  }
+  return bench;
+}
+
 // Perfil continuo desde la huella del cuádriceps, por delante de la rótula,
 // hasta la tuberosidad tibial. Cada sección sigue su anclaje durante la flexión.
 const PATELLAR_PROFILE = [
@@ -326,7 +360,7 @@ async function main() {
 
   const gltf = await new GLTFLoader().loadAsync(new URL("./anatomy/muscles.glb", import.meta.url).href);
   gltf.scene.updateMatrixWorld(true);
-  const { root, skeleton, arms, legs } = buildSkeleton();
+  const { root, skeleton, neck, arms, legs } = buildSkeleton();
   const body = new THREE.Group();
   body.add(root);
   const base = new THREE.Color(0xb2b9c2);
@@ -337,6 +371,7 @@ async function main() {
   const squatMeshes = [];
   const calfSkins = [];
   const calfMorphs = [];
+  const grippingHands = [];
   const sources = [];
   gltf.scene.traverse((object) => { if (object.isMesh) sources.push(object); });
   for (const source of sources) {
@@ -347,8 +382,15 @@ async function main() {
     const meshSide = centerX < 0 ? "right" : "left";
     const backMuscle = rowBackMuscle(name);
     const rowRelief = backMuscle && rowHasRelief(backMuscle);
-    if (rowRelief) addMuscleMorphTargets(geometry, [0, 1], (x, y, z, level) => rowBackOffset(backMuscle, meshSide, x, y, z, level));
+    const shrugRelief = backMuscle === "trapezius-upper";
+    const shrugMuscle = shrugRelief ? backMuscle : /levator scapulae/i.test(name) ? "levator" : null;
+    if (rowRelief) {
+      addMuscleMorphTargets(geometry, shrugRelief ? [0, 1, 2] : [0, 1], (x, y, z, level) =>
+        level === 2 ? shrugTrapOffset(x, y, z) : rowBackOffset(backMuscle, meshSide, x, y, z, level));
+    }
     const side = armSide(name, centerX);
+    const fingerMorph = side && geometry.boundingBox.min.y < 0.815 && !rowRelief;
+    if (fingerMorph) addMuscleMorphTargets(geometry, [1], pullupFingerOffset);
     const leg = side ? null : legSide(name, centerX);
     const squatRegion = leg && squatMuscle(name);
     const quadAttachment = squatRegion === "quad";
@@ -365,18 +407,22 @@ async function main() {
     if (calfTendon) addMuscleMorphTargets(geometry, [1], (x, y, z) => calfMuscleOffset(name, leg, x, y, z));
     const material = new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.85, side: THREE.DoubleSide });
     const rowWeights = backMuscle && backMuscle !== "lat";
+    const neckMesh = !side && !leg && headWeights([0, geometry.boundingBox.max.y / RAW_TO_METERS]).head > 0;
     let defaultSkin;
     let rowSkin;
+    let shrugSkin;
     let squatSkin;
     let mesh;
-    if (leg || side || rowWeights) {
+    if (leg || side || rowWeights || shrugMuscle || neckMesh) {
       const limb = leg ? legs[leg] : arms[side || meshSide];
-      let weightsFor = leg ? legWeights : armWeights;
+      let weightsFor = leg ? legWeights : side ? armWeights : () => ({ torso: 1 });
       if (side && isGirdleMuscle(name)) weightsFor = (point, joints) => girdleWeights(point, joints, name);
-      if (!side && !leg) weightsFor = () => ({ torso: 1 });
-      defaultSkin = skinAttributes(geometry, limb, weightsFor);
+      defaultSkin = neckMesh
+        ? skinAttributes(geometry, neck, headWeights)
+        : skinAttributes(geometry, limb, weightsFor);
       bindSkinAttributes(geometry, defaultSkin);
       if (rowWeights) rowSkin = skinAttributes(geometry, limb, (point) => rowBackWeights(backMuscle, point));
+      if (shrugMuscle) shrugSkin = skinAttributes(geometry, limb, (point) => shrugShoulderWeights(shrugMuscle, point));
       if (squatRegion) squatSkin = skinAttributes(geometry, limb, (point, joints) => squatLegWeights(point, joints, name));
       if (leg && geometry.boundingBox.min.y < 0.15) {
         const calfSkin = skinAttributes(geometry, limb, (point, joints) => calfLegWeights(point, joints, name));
@@ -388,9 +434,12 @@ async function main() {
     } else {
       mesh = new THREE.Mesh(geometry, material);
     }
-    if (backMuscle) backMeshes.push({ mesh, muscle: backMuscle, rowRelief, defaultSkin, rowSkin });
-    if (squatRegion) squatMeshes.push({ mesh, defaultSkin, squatSkin, quadAttachment });
+    if (backMuscle || shrugMuscle) {
+      backMeshes.push({ mesh, muscle: backMuscle ?? shrugMuscle, rowRelief, shrugRelief, defaultSkin, rowSkin, shrugSkin });
+    }
+    if (squatRegion) squatMeshes.push({ mesh, defaultSkin, squatSkin, quadAttachment, muscle: squatRegion, side: leg });
     if (calfMuscle || calfTendon) calfMorphs.push({ mesh, target: calfMuscle ? 1 : 0, calfMuscle });
+    if (fingerMorph) grippingHands.push({ mesh, side });
     tinted.push({ material, name, side: side || leg || meshSide, role: null });
     mesh.name = name;
     body.add(mesh);
@@ -399,14 +448,28 @@ async function main() {
   for (const side of SIDES) addDumbbell(arms[side]);
   for (const side of SIDES) addSquatKnee(legs[side]);
   const bench = buildBench();
+  const hipThrustBench = buildSupportBench(HIP_THRUST_BENCH_EDGE, 0.76);
+  const bulgarianBench = buildSupportBench([0, BULGARIAN_SUPPORT.height, BULGARIAN_SUPPORT.frontZ], 0.46);
+  bulgarianBench.name = "Apoyo del pie trasero";
   const barbell = buildBarbell();
+  const hipThrustPad = new THREE.Mesh(
+    new THREE.CylinderGeometry(HIP_THRUST_PAD_RADIUS, HIP_THRUST_PAD_RADIUS, 0.36, 32),
+    new THREE.MeshStandardMaterial({ color: 0x243146, roughness: 0.85 }),
+  );
+  hipThrustPad.rotation.z = Math.PI / 2;
+  barbell.add(hipThrustPad);
+  const pullupBar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.014, 1.35, 32),
+    new THREE.MeshStandardMaterial({ color: 0x69798c, roughness: 0.38, metalness: 0.65 }),
+  );
+  pullupBar.rotation.z = Math.PI / 2;
   const step = new THREE.Mesh(
     new THREE.BoxGeometry(0.40, CALF_STEP_HEIGHT, 0.19),
     new THREE.MeshStandardMaterial({ color: 0x52677e, roughness: 0.9 }),
   );
   step.position.set(0, CALF_STEP_HEIGHT / 2, CALF_FOREFOOT[1] + 0.095 - 0.004);
-  scene.add(step);
-  body.add(bench, barbell);
+  scene.add(step, hipThrustBench, bulgarianBench);
+  body.add(bench, barbell, pullupBar);
   scene.add(body);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -454,8 +517,12 @@ async function main() {
   const videoSection = document.getElementById("video-section");
   const rowLayer = document.getElementById("row-layer");
   const showRhomboids = document.getElementById("show-rhomboids");
+  const shrugCue = document.getElementById("shrug-cue");
   const calfLayer = document.getElementById("calf-layer");
   const showSoleus = document.getElementById("show-soleus");
+  const bulgarianLayer = document.getElementById("bulgarian-layer");
+  const leftLegForward = document.getElementById("bulgarian-left");
+  const bulgarianLead = () => leftLegForward.checked ? "left" : "right";
   const angleLabels = [...document.querySelectorAll("[data-joint-side]")];
   const exerciseButtons = [...document.querySelectorAll("[data-exercise]")];
 
@@ -481,6 +548,20 @@ async function main() {
     }
   }
 
+  function updateHandEquipment() {
+    const bulgarian = exercise.posture === "bulgarian";
+    const holdingSide = bulgarianLead() === "right" ? "left" : "right";
+    for (const side of SIDES) {
+      const dumbbell = arms[side].dumbbell;
+      dumbbell.visible = bulgarian ? side === holdingSide : !barbell.visible && !pullupBar.visible && !step.visible;
+      dumbbell.quaternion.identity();
+    }
+    for (const { mesh, side } of grippingHands) {
+      mesh.morphTargetInfluences[0] = Number(pullupBar.visible || hipThrustBench.visible ||
+        exercise.equipment === "dumbbells" || (bulgarian && side === holdingSide));
+    }
+  }
+
   function selectExercise(key) {
     exercise = EXERCISE_MOTIONS[key];
     stopVideo();
@@ -502,7 +583,11 @@ async function main() {
       if (!entry.role) entry.material.color.copy(base);
     }
     const supine = exercise.posture === "supine";
+    const hipThrust = exercise.posture === "hipthrust";
+    const bulgarian = exercise.posture === "bulgarian";
+    const plantedLegs = exercise.posture === "squat" || hipThrust || bulgarian;
     body.position.set(0, 0, 0);
+    neck.head.quaternion.identity();
     if (supine) {
       // Acostado boca arriba: el frente del cuerpo (+Z) pasa a apuntar al techo.
       body.rotation.x = -Math.PI / 2;
@@ -517,32 +602,40 @@ async function main() {
       body.rotation.x = 0;
     }
     bench.visible = supine;
+    hipThrustBench.visible = hipThrust;
+    bulgarianBench.visible = bulgarian;
+    bulgarianLayer.hidden = !bulgarian;
+    hipThrustPad.visible = hipThrust;
     barbell.visible = exercise.equipment === "barbell";
+    pullupBar.visible = exercise.equipment === "pullup-bar";
     step.visible = key === "calf";
     calfLayer.hidden = !step.visible;
     rowLayer.hidden = key !== "row";
-    for (const { mesh, defaultSkin, rowSkin } of backMeshes) {
-      if (rowSkin) bindSkinAttributes(mesh.geometry, rowLayer.hidden ? defaultSkin : rowSkin);
+    shrugCue.hidden = key !== "shrug";
+    for (const { mesh, defaultSkin, rowSkin, shrugSkin } of backMeshes) {
+      if (!rowSkin && !shrugSkin) continue;
+      const currentSkin = key === "shrug" ? shrugSkin ?? rowSkin : key === "row" ? rowSkin : undefined;
+      bindSkinAttributes(mesh.geometry, currentSkin ?? defaultSkin);
     }
     for (const { geometry, defaultSkin, calfSkin } of calfSkins) {
       bindSkinAttributes(geometry, step.visible ? calfSkin : defaultSkin);
     }
     for (const { mesh, defaultSkin, squatSkin } of squatMeshes) {
-      if (!step.visible) bindSkinAttributes(mesh.geometry, key === "squat" ? squatSkin : defaultSkin);
+      if (!step.visible) bindSkinAttributes(mesh.geometry, plantedLegs ? squatSkin : defaultSkin);
       mesh.morphTargetInfluences.fill(0);
     }
     for (const { mesh, target } of calfMorphs) mesh.morphTargetInfluences[target] = 0;
+    updateHandEquipment();
     for (const label of angleLabels) {
-      label.textContent = key === "squat" ? label.dataset.knee : key === "calf" ? label.dataset.ankle : label.dataset.elbow;
+      label.textContent = plantedLegs ? label.dataset.knee : key === "calf" ? label.dataset.ankle : label.dataset.elbow;
     }
     updateBackLayer();
     updateCalfLayer();
     for (const side of SIDES) {
-      arms[side].dumbbell.visible = !barbell.visible && !step.visible;
       legs[side].toes.quaternion.identity();
     }
     for (const { squatKnee } of Object.values(legs)) {
-      squatKnee.tendon.visible = key === "squat";
+      squatKnee.tendon.visible = plantedLegs;
     }
     floor.position.z = supine ? -0.9 : 0;
     const views = {
@@ -550,7 +643,12 @@ async function main() {
       // De frente y algo de lado para ver el plano escapular.
       hinge: [new THREE.Vector3(-1.5, 1.55, 2.9), new THREE.Vector3(0, 1.15, 0.15)],
       squat: [new THREE.Vector3(-3.05, 1.45, 2.25), new THREE.Vector3(0, 0.82, 0.02)],
+      shrug: [new THREE.Vector3(-1.53, 1.38, -2.65), new THREE.Vector3(0, 0.86, 0.0)],
+      bulgarian: [new THREE.Vector3(bulgarianLead() === "right" ? 3.05 : -3.05, 1.43, 1.54),
+        new THREE.Vector3(0, 0.83, -0.07)],
+      hipthrust: [new THREE.Vector3(-2.15, 1.04, -1.36), new THREE.Vector3(0, 0.36, -0.07)],
       calf: [new THREE.Vector3(-1.26, 0.56, -1.11), new THREE.Vector3(0, 0.43, 0.04)],
+      hanging: [new THREE.Vector3(-2.75, 1.65, -2.7), new THREE.Vector3(0, 1.14, 0.02)],
       standing: [new THREE.Vector3(-1.55, 1.35, 1.75), new THREE.Vector3(0, 1.15, 0.05)],
     };
     [framing.eye, framing.target] = key === "row"
@@ -566,8 +664,12 @@ async function main() {
   const across = new THREE.Vector3();
   const foreDir = new THREE.Vector3();
   const xAxis = new THREE.Vector3(1, 0, 0);
+  const downAxis = new THREE.Vector3(0, -1, 0);
+  const handRollQuat = new THREE.Quaternion();
   const upperDir = new THREE.Vector3();
   const shoulderOffset = new THREE.Vector3();
+  const rotatedShoulder = new THREE.Vector3();
+  const zAxis = new THREE.Vector3(0, 0, 1);
   const bendNormal = new THREE.Vector3();
   const foreRotation = new THREE.Quaternion();
   function applyGrippingArm(arm, pose) {
@@ -576,8 +678,15 @@ async function main() {
     bendNormal.crossVectors(upperDir, foreDir).normalize();
     arm.upper.quaternion.copy(armFrame(upperDir, bendNormal)).multiply(arm.restUpperFrame);
     foreRotation.copy(armFrame(foreDir, bendNormal)).multiply(arm.restForeFrame);
+    // Reparte el giro longitudinal entre antebrazo y muñeca. El eje local
+    // Y de la mano apunta en sentido opuesto al antebrazo en esta pose.
+    twist.setFromAxisAngle(foreDir, -(pose.handRoll || 0) / 2);
+    foreRotation.premultiply(twist);
     arm.fore.quaternion.copy(arm.upper.quaternion).invert().multiply(foreRotation);
     handQuat.setFromAxisAngle(xAxis, pose.handPitch);
+    handRollQuat.setFromAxisAngle(yAxis, pose.handRoll || 0);
+    handQuat.multiply(handRollQuat);
+    if (pose.alignHandWithForearm) handQuat.premultiply(twist.setFromUnitVectors(downAxis, foreDir));
     arm.hand.quaternion.copy(foreRotation).invert().multiply(handQuat);
   }
 
@@ -607,10 +716,17 @@ async function main() {
   const applyArm = (side, pose, lowerBody, backContraction) => {
     const arm = arms[side];
     arm.scapula.position.set(0, 0, 0);
+    arm.scapula.quaternion.identity();
     arm.upper.position.copy(arm.shoulder);
     if (pose.shoulderOffset) {
       arm.scapula.position.copy(shoulderOffset.set(...pose.shoulderOffset));
       arm.upper.position.add(shoulderOffset);
+    }
+    if (pose.scapulaRotation) {
+      // Gira la escápula alrededor del hombro ya elevado y conserva el acromion.
+      arm.scapula.quaternion.setFromAxisAngle(zAxis, pose.scapulaRotation);
+      rotatedShoulder.copy(arm.shoulder).applyQuaternion(arm.scapula.quaternion);
+      arm.scapula.position.add(arm.shoulder).sub(rotatedShoulder);
     }
     arm.shoulderMid.position.copy(arm.shoulder).lerp(arm.upper.position, 0.65);
     if (pose.foreDir) applyGrippingArm(arm, pose);
@@ -619,8 +735,9 @@ async function main() {
     for (const entry of tinted) {
       if (entry.side !== side || !entry.role) continue;
       const activation = lowerBody?.effort ?? pose.activation;
-      const rowTint = backContraction === undefined ? undefined : rowMuscleTint(entry.name, pose, backContraction);
-      if (rowTint !== undefined) entry.material.color.copy(low).lerp(high, rowTint);
+      const muscleTint = exercise.muscleTint?.(entry.name, pose, backContraction, lowerBody);
+      if (muscleTint === null) entry.material.color.copy(base);
+      else if (muscleTint !== undefined) entry.material.color.copy(low).lerp(high, muscleTint);
       else if (entry.role === "primary") entry.material.color.copy(low).lerp(high, activation);
       else if (entry.role === "secondary") entry.material.color.copy(low).lerp(high, 0.6 * activation);
       else if (entry.role === "stabilizer") entry.material.color.copy(low).lerp(high, 0.22 + 0.13 * activation);
@@ -651,6 +768,7 @@ async function main() {
 
   const inverseBody = new THREE.Quaternion();
   const footYaw = new THREE.Quaternion();
+  const footPitch = new THREE.Quaternion();
   const shinWorld = new THREE.Quaternion();
   const yAxis = new THREE.Vector3(0, 1, 0);
   const targetDir = new THREE.Vector3();
@@ -660,27 +778,27 @@ async function main() {
   const tendonDirection = new THREE.Vector3();
   const tendonNormal = new THREE.Vector3();
   const tendonVertex = new THREE.Vector3();
-  function applySquatTorso({ hip, lean }) {
+  function applyTorsoAtHip({ hip, lean }) {
     body.rotation.x = lean;
     body.position.copy(worldHip.set(...hip)).sub(targetDir.copy(HIP_PIVOT).applyQuaternion(body.quaternion));
     inverseBody.copy(body.quaternion).invert();
   }
 
-  function alignSquatBone(rotation, rest, target) {
+  function alignLegBone(rotation, rest, target) {
     restDir.copy(rest).applyQuaternion(footYaw);
     targetDir.set(...target).applyQuaternion(inverseBody);
     rotation.setFromUnitVectors(restDir, targetDir).multiply(footYaw);
   }
 
-  function applySquatLeg(side, pose) {
+  function applyPlantedLeg(side, pose) {
     const leg = legs[side];
-    // Orienta fémur y tibia hacia la cadena resuelta en el suelo. El pie
-    // conserva su apertura y su orientación horizontal al doblar la rodilla.
+    // Orienta fémur y tibia hacia la cadena resuelta y conserva el apoyo del pie.
     footYaw.setFromAxisAngle(yAxis, pose.footYaw).premultiply(inverseBody);
-    alignSquatBone(leg.thigh.quaternion, leg.restThigh, pose.thighDir);
-    alignSquatBone(shinWorld, leg.restShin, pose.shinDir);
+    alignLegBone(leg.thigh.quaternion, leg.restThigh, pose.thighDir);
+    alignLegBone(shinWorld, leg.restShin, pose.shinDir);
     leg.shin.quaternion.copy(leg.thigh.quaternion).invert().multiply(shinWorld);
     leg.foot.quaternion.copy(shinWorld).invert().multiply(footYaw);
+    if (pose.footPitch) leg.foot.quaternion.multiply(footPitch.setFromAxisAngle(xAxisLeg, pose.footPitch));
     leg.patella.quaternion.identity().slerp(leg.shin.quaternion, 0.45);
     applySquatTendon(leg, side);
   }
@@ -726,11 +844,12 @@ async function main() {
     return best;
   };
 
-  function applyBack(height) {
-    for (const { mesh, rowRelief } of backMeshes) {
+  function applyBack(height, shrugHeight = 0) {
+    for (const { mesh, rowRelief, shrugRelief } of backMeshes) {
       if (!rowRelief) continue;
       mesh.morphTargetInfluences[0] = height === undefined ? 0 : 1 - height;
       mesh.morphTargetInfluences[1] = height ?? 0;
+      if (shrugRelief) mesh.morphTargetInfluences[2] = shrugHeight;
     }
   }
 
@@ -752,15 +871,18 @@ async function main() {
       }
       drawPoseFrame(motion.overlay.getContext("2d"), frameAt(t)?.lm);
     } else {
-      const pose = exercise.pose(clock);
-      applyBack(pose.backContraction);
+      const pose = bulgarianBench.visible ? exercise.pose(clock, bulgarianLead()) : exercise.pose(clock);
+      applyBack(pose.backContraction, pose.shoulderElevation);
+      if (pose.translation) body.position.set(...pose.translation);
       if (pose.torso) {
-        applySquatTorso(pose.torso);
-        for (const { mesh, quadAttachment } of squatMeshes) {
+        applyTorsoAtHip(pose.torso);
+        for (const { mesh, quadAttachment, muscle, side } of squatMeshes) {
           if (quadAttachment) mesh.morphTargetInfluences[0] = 1;
-          mesh.morphTargetInfluences[quadAttachment ? 1 : 0] = pose.legEffort;
+          mesh.morphTargetInfluences[quadAttachment ? 1 : 0] =
+            !hipThrustBench.visible || muscle === "glute" ? pose.legs[side].effort ?? pose.legEffort : 0;
         }
       }
+      if (pose.headPitch !== undefined) neck.head.quaternion.setFromAxisAngle(xAxis, pose.headPitch);
       if (pose.calf) {
         body.position.set(...pose.calf.translation);
         for (const { mesh, target } of calfMorphs) {
@@ -768,12 +890,13 @@ async function main() {
         }
       }
       if (pose.bar) barbell.position.set(...pose.bar);
+      if (pose.bar && pullupBar.visible) pullupBar.position.set(...pose.bar);
       for (const side of SIDES) {
         const leg = pose.legs?.[side];
-        const lowerBody = pose.torso ? { angle: leg.kneeFlexion, effort: pose.legEffort }
+        const lowerBody = pose.torso ? { angle: leg.kneeFlexion, effort: leg.effort ?? pose.legEffort, leading: leg.leading }
           : pose.calf ? { angle: leg.ankle, effort: pose.calf.effort } : null;
         applyArm(side, pose[side], lowerBody, pose.backContraction);
-        if (pose.torso) applySquatLeg(side, leg);
+        if (pose.torso) applyPlantedLeg(side, leg);
         else applyLeg(side, leg);
         if (pose.calf) legs[side].toes.quaternion.setFromAxisAngle(xAxisLeg, leg.toes);
       }
@@ -783,13 +906,22 @@ async function main() {
     requestAnimationFrame(tick);
   }
 
-  const fromUrl = { press: "dbBench", laterales: "lateralRaise", remo: "row", sentadilla: "squat", pantorrillas: "calf" }[new URLSearchParams(location.search).get("ejercicio")];
+  const fromUrl = {
+    press: "dbBench", laterales: "lateralRaise", remo: "row", encogimientos: "shrug", dominadas: "pullup",
+    dominadasSupinas: "chinup", sentadilla: "squat", bulgara: "bulgarian", hipthrust: "hipthrust", pantorrillas: "calf",
+  }[new URLSearchParams(location.search).get("ejercicio")];
   selectExercise(fromUrl || "curl");
   requestAnimationFrame(tick);
 
   exerciseButtons.forEach((button) => button.addEventListener("click", () => selectExercise(button.dataset.exercise)));
   showRhomboids.addEventListener("change", updateBackLayer);
   showSoleus.addEventListener("change", updateCalfLayer);
+  leftLegForward.addEventListener("change", () => {
+    updateHandEquipment();
+    if (!bulgarianBench.visible || framing.userMoved) return;
+    framing.eye.x = Math.abs(framing.eye.x) * (bulgarianLead() === "right" ? 1 : -1);
+    frameCamera();
+  });
 
   scrub.addEventListener("input", () => {
     if (mode === "video") return;

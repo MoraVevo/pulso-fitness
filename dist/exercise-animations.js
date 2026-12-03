@@ -6,7 +6,12 @@ export const exerciseAnimations = {
   "dumbbell-press": "press",
   lateral: "laterales",
   row: "remo",
+  shrug: "encogimientos",
+  pullup: "dominadas",
+  chinup: "dominadasSupinas",
   squat: "sentadilla",
+  bulgarian: "bulgara",
+  hipthrust: "hipthrust",
   calf: "pantorrillas",
 };
 
@@ -18,6 +23,7 @@ export function animationUrl(exerciseId) {
 
 function animationPriority({ exercise, role }) {
   if (exercise.id === "squat" || exercise.id === "calf") return role === "direct" ? 2 : 0;
+  if (exercise.id === "hipthrust") return Number(role === "direct");
   return Number(Boolean(exerciseAnimations[exercise.id]));
 }
 

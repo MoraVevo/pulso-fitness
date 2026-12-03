@@ -49,7 +49,12 @@
           <button type="button" class="btn small" data-exercise="dbBench" aria-pressed="false">Press con mancuernas</button>
           <button type="button" class="btn small" data-exercise="lateralRaise" aria-pressed="false">Elevaciones laterales</button>
           <button type="button" class="btn small" data-exercise="row" aria-pressed="false">Remo con barra</button>
+          <button type="button" class="btn small" data-exercise="shrug" aria-pressed="false">Encogimientos de trapecio</button>
+          <button type="button" class="btn small" data-exercise="pullup" aria-pressed="false">Dominadas pronadas</button>
+          <button type="button" class="btn small" data-exercise="chinup" aria-pressed="false">Dominadas supinas</button>
           <button type="button" class="btn small" data-exercise="squat" aria-pressed="false">Sentadilla con barra</button>
+          <button type="button" class="btn small" data-exercise="bulgarian" aria-pressed="false">Sentadilla búlgara</button>
+          <button type="button" class="btn small" data-exercise="hipthrust" aria-pressed="false">Hip thrust con barra</button>
           <button type="button" class="btn small" data-exercise="calf" aria-pressed="false">Elevación de talones</button>
           <button type="button" class="btn small" id="toggle-play">Pausar</button>
         </div>
@@ -59,9 +64,14 @@
         <label class="lab-file" id="row-layer" hidden>
           <input type="checkbox" id="show-rhomboids" /> Ver romboides debajo del trapecio
         </label>
+        <p id="shrug-cue" hidden>Con los brazos largos y las palmas hacia los muslos, sube ambos hombros hacia las orejas y bájalos despacio. Mantén el tronco erguido y la mirada al frente.</p>
         <div id="calf-layer" hidden>
           <p>Recorrido parcial. Baja el talón por debajo del escalón y sube sin que llegue a la altura de los dedos.</p>
           <label class="lab-file"><input type="checkbox" id="show-soleus" /> Ver el sóleo debajo de los gemelos</label>
+        </div>
+        <div id="bulgarian-layer" hidden>
+          <p>Apoya el empeine trasero en el banco. Baja con el pie delantero firme y sube extendiendo su cadera y rodilla. La mancuerna va en la mano contraria.</p>
+          <label class="lab-file"><input type="checkbox" id="bulgarian-left" /> Pierna izquierda al frente</label>
         </div>
         <div id="video-section" class="lab-panel">
         <label class="lab-file">
