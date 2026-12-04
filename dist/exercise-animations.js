@@ -21,6 +21,11 @@ export function animationUrl(exerciseId) {
   return key ? `animation-lab.html?ejercicio=${encodeURIComponent(key)}&embed=1` : null;
 }
 
+// Captura del modelo 3D haciendo el ejercicio (portada de la tarjeta), o null.
+export function animationThumb(exerciseId) {
+  return exerciseAnimations[exerciseId] ? `exercise-thumbs/${exerciseId}.webp` : null;
+}
+
 function animationPriority({ exercise, role }) {
   if (exercise.id === "squat" || exercise.id === "calf") return role === "direct" ? 2 : 0;
   if (exercise.id === "hipthrust") return Number(role === "direct");

@@ -125,3 +125,13 @@ test("la elevación de talones abre la guía de los gemelos y aparece también e
   assert.equal(list[0].exercise.id, "seated-calf");
   assert.equal(list.find(({ exercise }) => exercise.id === "calf").role, "indirect");
 });
+
+test("cada ejercicio con animación tiene su captura del modelo 3D", async () => {
+  const { animationThumb } = await import("../dist/exercise-animations.js");
+  for (const id of Object.keys(exerciseAnimations)) {
+    const thumb = animationThumb(id);
+    assert.equal(thumb, `exercise-thumbs/${id}.webp`);
+    assert.ok(fs.existsSync(new URL(`../dist/${thumb}`, import.meta.url)), `falta ${thumb}`);
+  }
+  assert.equal(animationThumb("cable-lateral"), null);
+});
