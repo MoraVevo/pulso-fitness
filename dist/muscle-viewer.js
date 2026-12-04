@@ -27,7 +27,7 @@ function showExercises(info, onBack) {
       // En lugar del video: una captura del modelo 3D como portada y, al tocar,
       // la animación en pantalla completa. Se carga bajo demanda porque cada
       // una arma el modelo completo (10 MB y su propio contexto WebGL).
-      const media = `<div class="muscle-exercise-media muscle-exercise-animation"><button type="button" class="muscle-animation-play" data-animation-src="${html(animation)}" data-animation-title="${html(exercise.name)}" aria-label="Ver animación 3D de ${html(exercise.name)} en pantalla completa"><img class="muscle-exercise-thumb" src="${html(animationThumb(exercise.id))}" alt="" loading="lazy"><span class="muscle-animation-badge" aria-hidden="true">▶</span></button><div class="muscle-exercise-art" hidden>${art}</div></div>`;
+      const media = `<div class="muscle-exercise-media muscle-exercise-animation"><button type="button" class="muscle-animation-play" data-animation-src="${html(animation)}" data-animation-title="${html(exercise.name)}" aria-label="Ver animación 3D de ${html(exercise.name)} en pantalla completa"><img class="muscle-exercise-thumb" src="${html(animationThumb(exercise.id))}" alt="" loading="lazy"><span class="muscle-animation-cue" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z"/></svg>Ver en 3D</span></button><div class="muscle-exercise-art" hidden>${art}</div></div>`;
       return `<article class="muscle-exercise-card has-animation">${media}<div class="muscle-exercise-copy"><span class="muscle-exercise-role ${role}">${role === "direct" ? "Directo" : "Indirecto"}</span> <span class="muscle-exercise-badge">Animación 3D</span><h3>${html(exercise.name)}</h3><p>${html(exercise.equipment)}</p></div></article>`;
     }
     const media = videoId
@@ -68,15 +68,18 @@ function showExercises(info, onBack) {
     back.type = "button";
     back.className = "muscle-animation-back";
     back.setAttribute("aria-label", "Volver a la lista de ejercicios");
-    back.innerHTML = '<span aria-hidden="true">←</span>';
+    back.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg>';
     const title = document.createElement("span");
     title.className = "muscle-animation-title";
     title.textContent = button.dataset.animationTitle;
+    const bar = document.createElement("div");
+    bar.className = "muscle-animation-bar";
+    bar.append(back, title);
     const frame = document.createElement("iframe");
     frame.className = "muscle-animation-frame";
     frame.src = button.dataset.animationSrc;
     frame.title = `Animación 3D: ${button.dataset.animationTitle}`;
-    viewer.append(frame, back, title);
+    viewer.append(frame, bar);
     const closeViewer = () => {
       dialog.removeEventListener("cancel", onCancel);
       viewer.remove();

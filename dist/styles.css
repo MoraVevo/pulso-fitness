@@ -3660,13 +3660,19 @@ dialog:has(.routine-builder) > .modal-header {
 .muscle-animation-play { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .muscle-animation-play .muscle-exercise-thumb { display: block; }
 .muscle-exercise-animation .muscle-exercise-art { position: absolute; inset: 0; pointer-events: none; }
-.muscle-animation-badge { position: absolute; right: 10px; bottom: 10px; display: grid; width: 34px; height: 34px; place-items: center; border-radius: 999px; color: #fff; background: var(--accent); box-shadow: 0 4px 14px #19253b40; font-size: 12px; padding-left: 2px; }
+.muscle-animation-cue { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px 7px 9px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: #ffffffe6; box-shadow: 0 1px 2px #19253b14; font: 650 11px "DM Sans", sans-serif; transition: 0.15s; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.muscle-animation-cue .icon { width: 14px; height: 14px; color: var(--accent); fill: var(--accent-tint); stroke-width: 1.8; }
+.muscle-animation-play:hover .muscle-animation-cue { background: var(--soft); }
+.muscle-animation-play:active .muscle-animation-cue { transform: scale(0.97); }
 .muscle-animation-play:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .muscle-animation-viewer { position: fixed; z-index: 10; inset: 0; background: linear-gradient(180deg, #f4f6f9, #dde3ea); }
 .muscle-animation-frame { display: block; width: 100%; height: 100%; border: 0; }
-.muscle-animation-back { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: var(--paper); box-shadow: 0 4px 14px #19253b26; font: 700 18px Manrope, sans-serif; cursor: pointer; }
-.muscle-animation-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.muscle-animation-title { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 64px; right: 12px; display: flex; align-items: center; min-height: 40px; color: var(--ink); font: 700 14px Manrope, sans-serif; pointer-events: none; }
+.muscle-animation-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 24px); padding: 5px 16px 5px 5px; border: 1px solid var(--line); border-radius: 13px; background: #ffffffeb; box-shadow: 0 6px 20px #19253b1f; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.muscle-animation-back { display: inline-grid; width: 35px; height: 35px; flex-shrink: 0; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: #fff; transition: 0.15s; }
+.muscle-animation-back .icon { width: 16px; height: 16px; }
+.muscle-animation-back:hover { background: var(--soft); }
+.muscle-animation-back:active { transform: scale(0.95); }
+.muscle-animation-title { min-width: 0; overflow: hidden; color: var(--ink); font: 700 13px Manrope, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .muscle-exercise-badge { display: inline-block; padding: 3px 7px; border-radius: 999px; color: #8a2430; background: #fbe9eb; font-size: 10px; font-weight: 700; }
 .muscle-exercise-empty { padding: 24px 12px; text-align: center; color: var(--ink); }
 .muscle-exercise-empty p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
