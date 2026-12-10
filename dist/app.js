@@ -1402,7 +1402,7 @@ function progressPage() {
           )
           .join(
             "",
-          )}</div><div class="grid-2"><article class="card progress-card"><div class="section-heading"><div><h2>Tu evolución corporal</h2><p>Últimos 30 registros · toca un punto para ver el detalle.</p></div></div><div class="pattern-chips" role="tablist" aria-label="Elegir gráfica corporal">${[["weight", "Peso y grasa"], ["waist", "Cintura"]].map(([id, label]) => `<button type="button" role="tab" class="${bodyChart === id ? "active" : ""}" data-action="body-chart" data-value="${id}" aria-selected="${bodyChart === id}">${label}</button>`).join("")}</div>${bodyChart === "waist" ? waistPlot(weights.slice(-30)) : weightPlot(weights.slice(-30))}${compositionEstimate(weights)}</article><article class="card"><div class="section-heading"><div><h2>Registro de peso</h2><p>Un registro por día. Puedes editarlo.</p></div>${button("Añadir", "weight", "plus", "small")}</div><div class="weight-log">${
+          )}</div><div class="grid-2"><article class="card progress-card"><div class="section-heading"><div><h2>Tu evolución corporal</h2><p>Últimos 30 registros · toca un punto para ver el detalle.</p></div></div><div class="pattern-chips" role="tablist" aria-label="Elegir gráfica corporal">${[["weight", "Peso y grasa"], ["composition", "Grasa y magra"], ["waist", "Cintura"]].map(([id, label]) => `<button type="button" role="tab" class="${bodyChart === id ? "active" : ""}" data-action="body-chart" data-value="${id}" aria-selected="${bodyChart === id}">${label}</button>`).join("")}</div>${bodyChart === "waist" ? waistPlot(weights.slice(-30)) : bodyChart === "composition" ? compositionPlot(weights.slice(-30)) : weightPlot(weights.slice(-30))}${compositionEstimate(weights)}</article><article class="card"><div class="section-heading"><div><h2>Registro de peso</h2><p>Un registro por día. Puedes editarlo.</p></div>${button("Añadir", "weight", "plus", "small")}</div><div class="weight-log">${
           weights.length
             ? weights
                 .slice()
@@ -1455,6 +1455,15 @@ function waistPlot(weights) {
   return `<div class="chart-legend"><span style="color:#b07a3c">● Cintura · cm</span></div>${bodyPlot(rows, [
     { rows, value: (w) => w.bodyFat.waist, color: "#b07a3c", unit: "cm", label: "Cintura" },
   ], "Evolución de la circunferencia de cintura en centímetros")}`;
+}
+function compositionPlot(weights) {
+  const rows = weights.filter((w) => w.bodyFat && navyBodyFat(w.bodyFat) !== null);
+  if (rows.length < 2) return empty("La composición necesita dos medidas.", "Al registrar tu peso, activa las medidas corporales en al menos dos días.", "weight", "Registrar medidas", "scale");
+  const fatKg = (w) => (w.kg * navyBodyFat(w.bodyFat)) / 100;
+  return `<div class="chart-legend"><span style="color:#c0613f">● Masa grasa · kg (izquierda)</span><span style="color:#537a9b">● Masa magra · kg (derecha)</span></div>${bodyPlot(rows, [
+    { rows, value: fatKg, color: "#c0613f", unit: "kg", label: "Masa grasa" },
+    { rows, value: (w) => w.kg - fatKg(w), color: "#537a9b", unit: "kg", label: "Masa magra" },
+  ], "Evolución de masa grasa y masa magra estimadas en kilogramos")}`;
 }
 // Masa grasa = peso × % grasa (Navy); masa magra = el resto (músculo, agua, glucógeno, hueso).
 function compositionEstimate(weights) {
