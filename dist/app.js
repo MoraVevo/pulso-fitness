@@ -142,6 +142,7 @@ let view = "home";
 let selectedDate = today();
 let tab = "session";
 let progressTab = "weight";
+let bodyChart = "weight";
 let progressPattern = "pull";
 let progressExercise = null;
 let currentSessionId = null;
@@ -1401,7 +1402,7 @@ function progressPage() {
           )
           .join(
             "",
-          )}</div><div class="grid-2"><article class="card progress-card"><div class="section-heading"><div><h2>Tu evolución corporal</h2><p>Últimos 30 registros · peso y grasa corporal estimada.</p></div></div>${weightPlot(weights.slice(-30))}</article><article class="card"><div class="section-heading"><div><h2>Registro de peso</h2><p>Un registro por día. Puedes editarlo.</p></div>${button("Añadir", "weight", "plus", "small")}</div><div class="weight-log">${
+          )}</div><div class="grid-2"><article class="card progress-card"><div class="section-heading"><div><h2>Tu evolución corporal</h2><p>Últimos 30 registros · toca un punto para ver el detalle.</p></div></div><div class="pattern-chips" role="tablist" aria-label="Elegir gráfica corporal">${[["weight", "Peso y grasa"], ["waist", "Cintura"]].map(([id, label]) => `<button type="button" role="tab" class="${bodyChart === id ? "active" : ""}" data-action="body-chart" data-value="${id}" aria-selected="${bodyChart === id}">${label}</button>`).join("")}</div>${bodyChart === "waist" ? waistPlot(weights.slice(-30)) : weightPlot(weights.slice(-30))}${compositionEstimate(weights)}</article><article class="card"><div class="section-heading"><div><h2>Registro de peso</h2><p>Un registro por día. Puedes editarlo.</p></div>${button("Añadir", "weight", "plus", "small")}</div><div class="weight-log">${
           weights.length
             ? weights
                 .slice()
@@ -1428,17 +1429,47 @@ function progressPage() {
         : ""
   }`;
 }
+function bodyPlot(rows, series, aria) {
+  const first = Date.parse(rows[0].date + "T12:00:00"), last = Date.parse(rows.at(-1).date + "T12:00:00");
+  const x = (w) => 45 + ((Date.parse(w.date + "T12:00:00") - first) / (last - first)) * 425;
+  const range = (values) => [Math.floor(Math.min(...values) * 2) / 2 - 0.5, Math.ceil(Math.max(...values) * 2) / 2 + 0.5];
+  const scaled = series.filter((sr) => sr.rows.length).map((sr) => ({ ...sr, range: range(sr.rows.map(sr.value)) }));
+  const y = (v, [lo, hi]) => 195 - ((v - lo) / (hi - lo)) * 170;
+  const detail = (w) => [dateLabel(w.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), ...scaled.filter((sr) => sr.rows.includes(w)).map((sr) => `${sr.label}: ${fmt(sr.value(w), 1)} ${sr.unit}`), ...(w.bodyFat && navyBodyFat(w.bodyFat) !== null ? [`Masa grasa: ${fmt((w.kg * navyBodyFat(w.bodyFat)) / 100, 1)} kg`, `Masa magra: ${fmt(w.kg * (1 - navyBodyFat(w.bodyFat) / 100), 1)} kg`] : [])];
+  const uniq = (arr) => [...new Set(arr)];
+  const lines = scaled.map((sr) => `<polyline points="${sr.rows.map((w) => `${x(w)},${y(sr.value(w), sr.range)}`).join(" ")}" fill="none" stroke="${sr.color}" stroke-width="2.5" stroke-linejoin="round"/>${sr.rows.map((w) => `<circle cx="${x(w)}" cy="${y(sr.value(w), sr.range)}" r="3.5" fill="${sr.color}"/><circle class="plot-hit" cx="${x(w)}" cy="${y(sr.value(w), sr.range)}" r="11" fill="transparent" tabindex="0" role="button" aria-label="${esc(detail(w).join(". "))}" data-plot-point="${esc(JSON.stringify(uniq(detail(w))))}" data-px="${x(w) / 520}" data-py="${y(sr.value(w), sr.range) / 220}"/>`).join("")}`).join("");
+  const grid = [0, 1, 2, 3, 4].map((i) => `<line x1="45" y1="${25 + i * 42.5}" x2="470" y2="${25 + i * 42.5}" stroke="#e7ecdf" stroke-dasharray="4 4"/>${scaled.map((sr, k) => `<text x="${k ? 478 : 0}" y="${29 + i * 42.5}" fill="${sr.color}" font-size="10">${fmt(sr.range[1] - ((sr.range[1] - sr.range[0]) * i) / 4, 1)}</text>`).join("")}`).join("");
+  return `<div class="plot-wrap"><svg class="weight-plot" viewBox="0 0 520 220" role="img" aria-label="${aria}">${grid}${lines}</svg><div class="plot-tip" hidden></div></div><div class="plot-labels"><span>${dateLabel(rows[0].date)}</span><span>${dateLabel(rows.at(-1).date)}</span></div>`;
+}
 function weightPlot(weights) {
   if (weights.length < 2) return empty("Tu tendencia necesita dos puntos.", "Registra tu peso en al menos dos días distintos.", "weight", "Registrar peso", "scale");
   const fat = weights.filter((w) => w.bodyFat && navyBodyFat(w.bodyFat) !== null);
-  const range = (values) => [Math.floor(Math.min(...values) * 2) / 2 - 0.5, Math.ceil(Math.max(...values) * 2) / 2 + 0.5];
-  const [min, max] = range(weights.map((w) => w.kg));
-  const [fatMin, fatMax] = fat.length ? range(fat.map((w) => navyBodyFat(w.bodyFat))) : [0, 1];
-  const first = Date.parse(weights[0].date + "T12:00:00"), last = Date.parse(weights.at(-1).date + "T12:00:00");
-  const x = (w) => 45 + ((Date.parse(w.date + "T12:00:00") - first) / (last - first)) * 425;
-  const y = (v, lo, hi) => 195 - ((v - lo) / (hi - lo)) * 170;
-  const series = (rows, value, lo, hi, color, unit) => `<polyline points="${rows.map((w) => `${x(w)},${y(value(w), lo, hi)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>${rows.map((w) => `<circle cx="${x(w)}" cy="${y(value(w), lo, hi)}" r="3.5" fill="${color}"><title>${dateLabel(w.date)}: ${fmt(value(w), 1)} ${unit}</title></circle>`).join("")}`;
-  return `<div class="chart-legend"><span style="color:#65894c">● Peso · kg (izquierda)</span>${fat.length ? '<span style="color:#537a9b">● Grasa estimada · % (derecha)</span>' : '<span>Agrega medidas para ver la grasa estimada.</span>'}</div><svg class="weight-plot" viewBox="0 0 520 220" role="img" aria-label="Evolución de peso en kilogramos y grasa corporal estimada en porcentaje">${[0,1,2,3,4].map((i) => `<line x1="45" y1="${25+i*42.5}" x2="470" y2="${25+i*42.5}" stroke="#e7ecdf" stroke-dasharray="4 4"/><text x="0" y="${29+i*42.5}" fill="#65894c" font-size="10">${fmt(max-(max-min)*i/4, 1)}</text>${fat.length ? `<text x="478" y="${29+i*42.5}" fill="#537a9b" font-size="10">${fmt(fatMax-(fatMax-fatMin)*i/4, 1)}</text>` : ""}`).join("")}${series(weights, (w) => w.kg, min, max, "#65894c", "kg")}${series(fat, (w) => navyBodyFat(w.bodyFat), fatMin, fatMax, "#537a9b", "%")}</svg><div class="plot-labels"><span>${dateLabel(weights[0].date)}</span><span>${dateLabel(weights.at(-1).date)}</span></div><p class="source-note">La grasa es una estimación; los días sin medidas no son cero.</p>`;
+  return `<div class="chart-legend"><span style="color:#65894c">● Peso · kg (izquierda)</span>${fat.length ? '<span style="color:#537a9b">● Grasa estimada · % (derecha)</span>' : "<span>Agrega medidas para ver la grasa estimada.</span>"}</div>${bodyPlot(weights, [
+    { rows: weights, value: (w) => w.kg, color: "#65894c", unit: "kg", label: "Peso" },
+    { rows: fat, value: (w) => navyBodyFat(w.bodyFat), color: "#537a9b", unit: "%", label: "Grasa estimada" },
+  ], "Evolución de peso en kilogramos y grasa corporal estimada en porcentaje")}`;
+}
+function waistPlot(weights) {
+  const rows = weights.filter((w) => w.bodyFat?.waist > 0);
+  if (rows.length < 2) return empty("La cintura necesita dos medidas.", "Al registrar tu peso, activa las medidas corporales en al menos dos días.", "weight", "Registrar medidas", "scale");
+  return `<div class="chart-legend"><span style="color:#b07a3c">● Cintura · cm</span></div>${bodyPlot(rows, [
+    { rows, value: (w) => w.bodyFat.waist, color: "#b07a3c", unit: "cm", label: "Cintura" },
+  ], "Evolución de la circunferencia de cintura en centímetros")}`;
+}
+// Masa grasa = peso × % grasa (Navy); masa magra = el resto (músculo, agua, glucógeno, hueso).
+function compositionEstimate(weights) {
+  const rows = weights.filter((w) => w.bodyFat && navyBodyFat(w.bodyFat) !== null);
+  if (rows.length < 2) return "";
+  const a = rows[0], b = rows.at(-1);
+  const fatA = (a.kg * navyBodyFat(a.bodyFat)) / 100, fatB = (b.kg * navyBodyFat(b.bodyFat)) / 100;
+  const sign = (v, u) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v), 1)} ${u}`;
+  const cells = [
+    ["Peso", sign(b.kg - a.kg, "kg")],
+    ["Masa grasa", sign(fatB - fatA, "kg")],
+    ["Masa magra", sign(b.kg - fatB - (a.kg - fatA), "kg")],
+    ["Cintura", sign(b.bodyFat.waist - a.bodyFat.waist, "cm")],
+  ];
+  return `<div class="composition"><h3>Cambio estimado · ${dateLabel(a.date)} → ${dateLabel(b.date)}</h3><div class="composition-grid">${cells.map(([l, v]) => `<div><small>${l}</small><strong>${v}</strong></div>`).join("")}</div><p class="source-note">Aproximado: la fórmula Navy tiene un margen de ±3 %. La masa magra incluye músculo, agua y glucógeno.</p></div>`;
 }
 function exerciseProgressCard() {
   const list = exerciseCatalog().filter(
@@ -2522,7 +2553,22 @@ document.addEventListener("input", (e) => {
     persist();
   }
 });
+function showPlotTip(point) {
+  const wrap = point.closest(".plot-wrap"), tip = wrap.querySelector(".plot-tip");
+  tip.innerHTML = JSON.parse(point.dataset.plotPoint).map((t, i) => i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`).join("");
+  tip.hidden = false;
+  const px = +point.dataset.px, py = +point.dataset.py;
+  tip.style.left = `${px * 100}%`;
+  tip.style.top = `${py * 100}%`;
+  tip.classList.toggle("below", py < 0.45);
+  tip.classList.toggle("left", px > 0.7);
+  tip.classList.toggle("right", px < 0.3);
+}
+document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("[data-plot-point]")) { e.preventDefault(); showPlotTip(e.target); } });
 document.addEventListener("click", (e) => {
+  document.querySelectorAll(".plot-tip:not([hidden])").forEach((t) => { if (!e.target.closest?.("[data-plot-point]")) t.hidden = true; });
+  const plotPoint = e.target.closest("[data-plot-point]");
+  if (plotPoint) { showPlotTip(plotPoint); return; }
   const muscleToggle = e.target.closest('[data-action="toggle-muscle"]');
   if (muscleToggle) {
     const open = muscleToggle.getAttribute("aria-expanded") !== "true";
@@ -2864,6 +2910,10 @@ document.addEventListener("click", (e) => {
       save();
       break;
     }
+    case "body-chart":
+      bodyChart = d.value;
+      render();
+      break;
     case "progress-pattern":
       progressPattern = d.value;
       progressExercise = null;
