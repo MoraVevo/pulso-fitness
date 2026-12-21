@@ -167,7 +167,7 @@ function fingerExtension() {
 }
 
 const figures = {
-  "neck-flexion": neckFlexion, "external-rotation": externalRotation,
+  "neck-flexion": neckFlexion, "neck-crunch": neckFlexion, "external-rotation": externalRotation,
   "finger-flexion": fingerFlexion, "finger-extension": fingerExtension,
   "wrist-extension": wristExtension, "cable-woodchop": woodchop,
   "reverse-crunch": reverseCrunch, "bicycle-crunch": bicycleCrunch,

@@ -69,6 +69,7 @@ export const exerciseVideos = Object.freeze({
   "seated-calf": "-ClDK8lLPas",
   "wrist-curl": "8iMT8heEPtw",
   "neck-flexion": "15eXiKSTK4I",
+  "neck-crunch": "15eXiKSTK4I",
   "external-rotation": "DplyMccjRrE",
   "finger-flexion": "WhFSnx7dmIg",
   "finger-extension": "x0PFZZVOGpk",

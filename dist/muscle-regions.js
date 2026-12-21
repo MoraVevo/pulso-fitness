@@ -68,7 +68,7 @@ assign("back-extension", "Glúteos", ["glute-max"]);
 assign("back-extension", "Isquiotibiales", ids("Isquiotibiales"));
 assign("tibialis-raise", "Tibiales", ["tibialis-anterior"]);
 assign("scapular-pushup", "Serrato", ["serratus-anterior"]);
-assign("neck-flexion", "Cuello", ["sternocleidomastoid"]);
+assign("neck-flexion neck-crunch", "Cuello", ["sternocleidomastoid"]);
 assign("external-rotation", "Espalda", ["infraspinatus"]);
 assign("finger-flexion", "Antebrazos", ["finger-flexors"]);
 assign("finger-extension", "Antebrazos", ["finger-extensors"]);

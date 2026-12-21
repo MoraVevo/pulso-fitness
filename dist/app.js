@@ -1034,7 +1034,8 @@ function previousExerciseMarkup(previous) {
     const unit = set.unit === "lb" ? "lb" : "kg";
     const weight = unit === "lb" ? kgToLb(set.kg) : set.kg;
     const formatted = Number.isFinite(weight) ? fmt(weight, Number.isInteger(weight) ? 0 : 1) : "—";
-    return `<span>Serie ${index + 1} · ${set.reps} reps · ${formatted} ${unit}</span>`;
+    const rir = Number.isFinite(set.rir) ? set.rir : "—";
+    return `<span>Serie ${index + 1} · ${set.reps} reps · ${formatted} ${unit} · RIR ${rir}</span>`;
   }).join("")}</div>`;
 }
 

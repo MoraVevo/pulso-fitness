@@ -265,6 +265,7 @@ const rows = [
   ],
   ["wrist-curl", "Curl de muñeca", "Mancuernas", ["Antebrazos"], []],
   ["neck-flexion", "Flexión de cuello acostado", "Peso corporal", ["Cuello"], []],
+  ["neck-crunch", "Crunch de cuello", "Peso corporal", ["Cuello"], []],
   ["external-rotation", "Rotación externa de hombro en polea", "Polea", ["Espalda"], []],
   ["finger-flexion", "Flexión de dedos con hand gripper", "Hand gripper", ["Antebrazos"], []],
   ["finger-extension", "Extensión de dedos con banda", "Banda", ["Antebrazos"], []],

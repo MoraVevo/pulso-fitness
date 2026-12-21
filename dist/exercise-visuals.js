@@ -52,7 +52,7 @@ const patterns = [
     "curl barbell-curl hammer preacher-curl cable-curl",
   ],
   ["wrist", "pull", "Flexión de muñeca", "wrist-curl"],
-  ["neck-flexion", "core", "Flexión de cuello", "neck-flexion"],
+  ["neck-flexion", "core", "Flexión de cuello", "neck-flexion neck-crunch"],
   ["external-rotation", "pull", "Rotación externa", "external-rotation"],
   ["finger-flexion", "pull", "Agarre", "finger-flexion"],
   ["finger-extension", "pull", "Extensión de dedos", "finger-extension"],

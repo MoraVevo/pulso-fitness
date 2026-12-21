@@ -140,8 +140,8 @@ test("series pendientes y peso corporal: el conteo muscular no depende de la car
 });
 
 test("el catálogo conserva IDs anteriores y permite varias variantes por músculo", () => {
-  assert.equal(exercises.length, 83);
-  assert.equal(new Set(exercises.map((e) => e.id)).size, 83);
+  assert.equal(exercises.length, 84);
+  assert.equal(new Set(exercises.map((e) => e.id)).size, 84);
   const legacy = [
     "bench",
     "incline",
