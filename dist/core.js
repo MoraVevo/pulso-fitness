@@ -433,6 +433,31 @@ export function bestEstimatedSet(sets) {
   return best;
 }
 
+// PR teórico: mejor 1RM estimado (Epley con RIR) de las sesiones anteriores.
+export function theoreticalPR(priorSessions, exerciseId) {
+  const sets = priorSessions.flatMap((session) =>
+    (session.exercises || [])
+      .filter((exercise) => exercise.exerciseId === exerciseId)
+      .flatMap((exercise) => exercise.sets || []));
+  return bestEstimatedSet(sets);
+}
+
+// Promedio del último mes: media del mejor 1RM estimado de cada sesión dentro de los 30 días hasta date.
+// Cada sesión cuenta una vez, así que una sesión con más series no pesa más.
+export function monthlyAverageEstimate(priorSessions, exerciseId, date) {
+  const from = shiftDate(date, -30);
+  const bests = priorSessions
+    .filter((session) => session.date >= from && session.date <= date)
+    .map((session) => bestEstimatedSet(
+      (session.exercises || [])
+        .filter((exercise) => exercise.exerciseId === exerciseId)
+        .flatMap((exercise) => exercise.sets || []),
+    ))
+    .filter(Boolean)
+    .map((best) => best.estimate);
+  return bests.length ? sum(bests, (value) => value) / bests.length : null;
+}
+
 // Serie efectiva: hecha y con RIR ≤ 3 (el RIR vacío ya entra como 0).
 export const isEffectiveSet = (set) =>
   Boolean(set?.done) && Number(set.rir ?? 0) <= 3;

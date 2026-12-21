@@ -9,6 +9,8 @@ import {
   sessionVolume,
   e1RM,
   bestEstimatedSet,
+  theoreticalPR,
+  monthlyAverageEstimate,
   patternProgress,
   trendWord,
   routinePlan,
@@ -137,6 +139,37 @@ test("series pendientes y peso corporal: el conteo muscular no depende de la car
   assert.equal(stats.volume, 0);
   assert.equal(stats.muscleBreakdown.Pecho.direct, 2);
   assert.equal(stats.muscleBreakdown.Tríceps.indirect, 2);
+});
+
+test("el PR teórico es el mejor 1RM estimado con RIR de las sesiones anteriores", () => {
+  const set = (kg, reps, rir, done = true) => ({ kg, reps, rir, done });
+  const prior = [
+    { exercises: [{ exerciseId: "squat", sets: [set(100, 5, 2), set(120, 3, 0)] }] },
+    { exercises: [{ exerciseId: "bench", sets: [set(200, 1, 0)] }] },
+    { exercises: [{ exerciseId: "squat", sets: [set(150, 5, 0, false)] }] },
+  ];
+  // 100 × (1 + 7/30) ≈ 123.3 ; 120 × (1 + 3/30) = 132 (la serie no hecha no cuenta)
+  const pr = theoreticalPR(prior, "squat");
+  assert.equal(pr.set.kg, 120);
+  assert.ok(Math.abs(pr.estimate - 132) < 1e-9);
+  assert.equal(theoreticalPR(prior, "deadlift"), null);
+  assert.equal(theoreticalPR([], "squat"), null);
+});
+
+test("el promedio del último mes usa el mejor 1RM de cada sesión dentro de 30 días", () => {
+  const set = (kg, reps, rir) => ({ kg, reps, rir, done: true });
+  const session = (date, ...sets) => ({ date, exercises: [{ exerciseId: "squat", sets }] });
+  const prior = [
+    session("2026-11-01", set(200, 5, 2)),
+    session("2026-12-05", set(100, 5, 2)),
+    session("2026-12-10", set(100, 5, 2), set(110, 5, 2)),
+    { date: "2026-12-12", exercises: [{ exerciseId: "bench", sets: [set(300, 1, 0)] }] },
+  ];
+  // La sesión del 1 de noviembre queda fuera. Cada sesión aporta su mejor serie:
+  // 100 × 37/30 y 110 × 37/30 → media 105 × 37/30 = 129.5
+  assert.ok(Math.abs(monthlyAverageEstimate(prior, "squat", "2026-12-15") - 129.5) < 1e-9);
+  assert.equal(monthlyAverageEstimate(prior, "deadlift", "2026-12-15"), null);
+  assert.equal(monthlyAverageEstimate(prior, "squat", "2027-03-01"), null);
 });
 
 test("el catálogo conserva IDs anteriores y permite varias variantes por músculo", () => {

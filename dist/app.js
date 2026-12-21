@@ -20,6 +20,8 @@ import {
   weightStats,
   navyBodyFat,
   bestEstimatedSet,
+  theoreticalPR,
+  monthlyAverageEstimate,
   patternProgress,
   trendWord,
   validState,
@@ -1015,11 +1017,14 @@ function videoSetModal(record) {
   });
 }
 
-function previousExercise(exerciseId, currentSession) {
+// Sesiones anteriores a la actual; en el mismo día cuentan las que están antes en la lista.
+function sessionsBefore(currentSession) {
   const currentIndex = state.sessions.findIndex((session) => session.id === currentSession.id);
-  const sessions = state.sessions
-    .filter((session, index) => session.date < currentSession.date ||
-      (session.date === currentSession.date && index < currentIndex))
+  return state.sessions.filter((session, index) => session.date < currentSession.date ||
+    (session.date === currentSession.date && index < currentIndex));
+}
+function previousExercise(exerciseId, currentSession) {
+  const sessions = sessionsBefore(currentSession)
     .slice().reverse().sort((a, b) => b.date.localeCompare(a.date));
   for (const session of sessions) {
     const matches = session.exercises.filter((exercise) => exercise.exerciseId === exerciseId);
@@ -1043,16 +1048,14 @@ function estimatedLoad(kg, unit) {
   return `${fmt(unit === "lb" ? kgToLb(kg) : kg, 1)} ${unit}`;
 }
 
-function workoutEstimate(sets, previous) {
+function workoutEstimate(sets, monthAverage, pr, unit) {
   const current = bestEstimatedSet(sets);
-  const before = bestEstimatedSet(previous?.sets || []);
-  if (!current && !before) return "";
-  const unit = (current || before).set.unit === "lb" ? "lb" : "kg";
-  const delta = current && before ? (current.estimate / before.estimate - 1) * 100 : null;
+  if (!current && monthAverage == null) return "";
+  const change = current && monthAverage != null ? (current.estimate / monthAverage - 1) * 100 : null;
   return `<div class="workout-estimate"><strong>1RM estimado</strong>
     ${current ? `<b>${estimatedLoad(current.estimate, unit)}</b>` : ""}
-    ${before ? `<span>Última sesión · ${estimatedLoad(before.estimate, unit)}</span>` : ""}
-    ${trendBadge(delta)}
+    ${monthAverage != null ? `<span>Promedio último mes · ${estimatedLoad(monthAverage, unit)}</span>${trendBadge(change)}` : ""}
+    ${current && pr ? `<span>PR teórico · ${estimatedLoad(pr.estimate, unit)}</span>` : ""}
   </div>`;
 }
 let exerciseSwipe = null;
@@ -1099,6 +1102,7 @@ function sessionEditor(s) {
   </div>
   ${s.exercises.map((ex, ei) => {
     const previous = previousExercise(ex.exerciseId, s);
+    const prior = sessionsBefore(s);
     return `
     <div class="exercise-card exercise-swipe">
       <div class="previous-exercise" aria-hidden="true">${previousExerciseMarkup(previous)}</div><div class="exercise-swipe-content">
@@ -1111,7 +1115,7 @@ function sessionEditor(s) {
         ${iconButton("target", "edit-exercise-muscles", "Editar músculos de " + ex.name, `data-session="${s.id}" data-ei="${ei}"`)}
         ${iconButton("x", "remove-exercise", "Quitar ejercicio", `data-session="${s.id}" data-ei="${ei}"`)}
       </div>
-      ${workoutEstimate(ex.sets, previous)}
+      ${workoutEstimate(ex.sets, monthlyAverageEstimate(prior, ex.exerciseId, s.date), theoreticalPR(prior, ex.exerciseId), recentExerciseUnit(ex.exerciseId, s.date))}
       <div class="set-list">
         ${ex.sets.map((set, si) => `
           <div class="set-entry ${set.done ? "completed" : ""}" data-set-row="${ei}-${si}">
