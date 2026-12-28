@@ -2,12 +2,14 @@
 // demanda, recorre el video por seeks y devuelve el análisis puro de kinematics.js.
 // El archivo elegido nunca sale del dispositivo: se procesa con un elemento de
 // video local y no se guarda ni se envía a ningún servidor.
-import { analyzeLift } from "./kinematics.js";
+import { analyzeLift, loadPoint, MAX_CLIP_SECONDS } from "./kinematics.js";
+import { analyzeDeadlift } from "./deadlift.js";
+import { backProfile } from "./back-curve.js";
+import { findPlates, trackPlate, PLATE_FRAME_SIZE } from "./plate-tracker.js";
 
 // Rutas relativas para funcionar también desde la subruta del repositorio.
 const VENDOR = "./vendor/mediapipe";
 const SAMPLE_HZ = 15;
-const MAX_SECONDS = 120;
 const VIS_THRESHOLD = 0.4;
 
 // Conexiones del esqueleto dibujadas sobre el video (subconjunto suficiente
@@ -20,8 +22,9 @@ const POSE_PAIRS = [
 
 const visible = (p) => p && (p.visibility === undefined || p.visibility >= VIS_THRESHOLD);
 
-// Dibuja esqueleto, articulaciones y rastro de barra sobre el canvas.
-export function drawPoseFrame(ctx, lm, trail = []) {
+// Dibuja esqueleto, articulaciones y rastro de la carga sobre el canvas.
+// bar es la posición del disco, si se conoce; si no, se usa la referencia de la pose.
+export function drawPoseFrame(ctx, lm, trail = [], kind = "bench", bar = null) {
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
   ctx.clearRect(0, 0, w, h);
@@ -53,16 +56,7 @@ export function drawPoseFrame(ctx, lm, trail = []) {
     ctx.arc(X(p), Y(p), Math.max(2.2, w / 220), 0, Math.PI * 2);
     ctx.fill();
   }
-  // Punto de la barra: punto medio de las muñecas visibles.
-  const lw = lm[15];
-  const rw = lm[16];
-  const grip = visible(lw) && visible(rw)
-    ? { x: (lw.x + rw.x) / 2, y: (lw.y + rw.y) / 2 }
-    : visible(lw)
-      ? lw
-      : visible(rw)
-        ? rw
-        : null;
+  const grip = bar || loadPoint(lm, kind);
   if (grip) {
     ctx.fillStyle = "#df9b6c";
     ctx.beginPath();
@@ -72,6 +66,10 @@ export function drawPoseFrame(ctx, lm, trail = []) {
 }
 
 let landmarkerPromise = null;
+// MediaPipe exige marcas de tiempo siempre crecientes mientras viva el modelo, que se
+// reutiliza entre videos. Si cada video empezara en 0, desde el segundo fallaría
+// en todos los fotogramas.
+let clockMs = 0;
 
 async function ensureLandmarker() {
   if (!landmarkerPromise) {
@@ -97,8 +95,42 @@ async function ensureLandmarker() {
   return landmarkerPromise;
 }
 
+// El modelo busca a la persona cerca de donde la vio por última vez. Un fotograma en
+// negro le hace olvidar el video anterior; si no, el siguiente empieza desviado.
+function forgetLastPose(landmarker) {
+  const blank = document.createElement("canvas");
+  blank.width = blank.height = 64;
+  blank.getContext("2d").fillRect(0, 0, 64, 64);
+  clockMs += 1000;
+  try {
+    landmarker.detectForVideo(blank, clockMs);
+  } catch {
+    // Si el modelo está dañado, el recorrido del video lo detecta e informa.
+  }
+}
+
 export async function loadVideoAnalyzer() {
   return ensureLandmarker();
+}
+
+// Contorno de la espalda según la silueta del resultado. La máscara ocupa memoria
+// gráfica: se libera siempre.
+function readBack(result, aspect) {
+  const mask = result.segmentationMasks?.[0];
+  if (!mask) return null;
+  try {
+    // De pie no se mide la espalda, y leer la máscara es lo más lento de este paso.
+    const lm = result.landmarks?.[0];
+    if (!lm) return null;
+    const across = Math.abs(lm[11].x + lm[12].x - lm[23].x - lm[24].x) * aspect;
+    if (across < Math.abs(lm[23].y + lm[24].y - lm[11].y - lm[12].y) * 0.6) return null;
+    return backProfile(
+      { data: mask.getAsFloat32Array(), width: mask.width, height: mask.height },
+      lm,
+    );
+  } finally {
+    result.segmentationMasks.forEach((m) => m.close());
+  }
 }
 
 // Buscar un instante esperando datos decodificados: "seeked" puede dispararse antes
@@ -130,6 +162,32 @@ function seekTo(video, t) {
   })();
 }
 
+// De la escala con lado mayor = 1 a la de MediaPipe, relativa al ancho y al alto.
+const toFrame = (p, aspect) => ({ x: p.x / Math.min(1, aspect), y: p.y / Math.min(1, 1 / aspect) });
+
+// Lee el fotograma actual en gris y reducido, y busca en él el disco de la barra. Los
+// puntos se devuelven con el lado mayor del video = 1, la escala de kinematics.js.
+function plateReader(video) {
+  const k = PLATE_FRAME_SIZE / Math.max(video.videoWidth, video.videoHeight);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(video.videoWidth * k);
+  canvas.height = Math.round(video.videoHeight * k);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const gray = new Float32Array(canvas.width * canvas.height);
+  return () => {
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < gray.length; i++)
+      gray[i] = data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114;
+    return findPlates(gray, canvas.width, canvas.height).map((p) => ({
+      x: p.x / PLATE_FRAME_SIZE,
+      y: p.y / PLATE_FRAME_SIZE,
+      r: p.r / PLATE_FRAME_SIZE,
+      score: p.score,
+    }));
+  };
+}
+
 // Recorre el archivo y devuelve los landmarks por fotograma sin interpretarlos:
 // { frames: [{ t, lm, world }], trail, video, overlay, release }. world son los
 // landmarks 3D en metros (centrados en la cadera) que entrega MediaPipe; sirven
@@ -141,6 +199,9 @@ export async function extractPoseFrames(
     onFrame = null,
     shouldCancel = () => false,
     mount = null,
+    kind = "bench",
+    // Tramo del video que se analiza, en segundos. Sin él, el video completo.
+    clip = null,
   } = {},
 ) {
   const landmarker = await ensureLandmarker();
@@ -182,7 +243,9 @@ export async function extractPoseFrames(
       video.src = url;
     });
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("duration");
-    if (video.duration > MAX_SECONDS) throw new Error("long");
+    const from = clip ? Math.max(0, clip.start) : 0;
+    const until = clip ? Math.min(video.duration, clip.end) : video.duration;
+    if (until - from > MAX_CLIP_SECONDS + 0.5) throw new Error("long");
     overlay.width = video.videoWidth;
     overlay.height = video.videoHeight;
     if (video.readyState < 2) {
@@ -193,34 +256,55 @@ export async function extractPoseFrames(
     }
 
     const step = 1 / SAMPLE_HZ;
-    let lastTs = 0;
-    for (let t = 0; t < video.duration; t += step) {
+    // La silueta solo se pide en peso muerto: en el resto no se usa y retrasa el análisis.
+    await landmarker.setOptions({ outputSegmentationMasks: kind === "hinge" });
+    forgetLastPose(landmarker);
+    const startMs = clockMs + 1000;
+    const readPlates = kind === "hinge" ? plateReader(video) : null;
+    let failures = 0;
+    let lastError = null;
+    for (let t = from; t < until; t += step) {
       if (shouldCancel()) throw new Error("cancel");
       await seekTo(video, t);
-      const ts = Math.max(lastTs + 1, Math.round(t * 1000));
-      lastTs = ts;
+      const ts = Math.max(clockMs + 1, startMs + Math.round((t - from) * 1000));
+      clockMs = ts;
       let lm = null;
       let world = null;
+      let back = null;
       try {
         const res = landmarker.detectForVideo(video, ts);
         lm = res.landmarks && res.landmarks[0] ? res.landmarks[0] : null;
         world = res.worldLandmarks && res.worldLandmarks[0] ? res.worldLandmarks[0] : null;
-      } catch {
+        back = readBack(res, video.videoWidth / video.videoHeight);
+      } catch (err) {
         lm = null;
         world = null;
+        back = null;
+        failures++;
+        lastError = err;
       }
-      // Rastro de barra acumulado con la misma regla que el motor.
-      if (lm) {
-        const lw = lm[15];
-        const rw = lm[16];
-        if (visible(lw) && visible(rw)) trail.push({ x: (lw.x + rw.x) / 2, y: (lw.y + rw.y) / 2 });
-        else if (visible(lw)) trail.push({ x: lw.x, y: lw.y });
-        else if (visible(rw)) trail.push({ x: rw.x, y: rw.y });
-      }
-      frames.push({ t, lm, world });
-      if (onFrame) onFrame(lm, trail.slice());
+      // Rastro acumulado con la misma regla que el motor.
+      const plates = readPlates ? readPlates() : null;
+      const point = plates
+        ? plates[0]
+          ? toFrame(plates[0], video.videoWidth / video.videoHeight)
+          : null
+        : loadPoint(lm, kind);
+      if (point) trail.push(point);
+      frames.push({ t, lm, world, ...(plates ? { plates, back } : {}) });
+      // El disco definitivo se elige al final, con toda la serie: en vivo solo se
+      // dibujan los últimos puntos.
+      if (onFrame) onFrame(lm, plates ? trail.slice(-SAMPLE_HZ) : trail.slice(), plates ? point : null);
       frames[frames.length - 1].barCount = trail.length;
-      onProgress(Math.min(1, t / video.duration));
+      onProgress(Math.min(1, (t - from) / (until - from)));
+    }
+    // Un fallo del modelo no es lo mismo que no ver a nadie: se informa y se descarta
+    // el modelo para que el siguiente intento cargue uno nuevo.
+    if (failures > frames.length / 2) {
+      console.error("Pulso: falló la detección de pose", lastError);
+      landmarkerPromise = null;
+      landmarker.close();
+      throw new Error("pose");
     }
     return { frames, trail, video, overlay, release };
   } catch (err) {
@@ -242,6 +326,7 @@ export async function analyzeVideoFile(
     estaturaCm = null,
     kind = "squat",
     mount = null,
+    clip = null,
   } = {},
 ) {
   const { frames, trail, video, overlay, release } = await extractPoseFrames(file, {
@@ -249,13 +334,27 @@ export async function analyzeVideoFile(
     onFrame,
     shouldCancel,
     mount,
+    kind,
+    clip,
   });
   try {
-    const analysis = analyzeLift(frames, { estaturaCm, kind });
-    return {
-      analysis,
-      replay: { video, overlay, frames, trail, release },
-    };
+    const aspect = video.videoWidth / video.videoHeight;
+    if (kind !== "hinge") {
+      const analysis = analyzeLift(frames, { estaturaCm, kind, aspect });
+      return { analysis, replay: { video, overlay, frames, trail, release } };
+    }
+    const plates = trackPlate(frames.map((f) => f.plates));
+    const analysis = analyzeDeadlift(frames, plates, { aspect });
+    // Con el disco localizado, el video muestra el recorrido real de la barra.
+    if (!plates) return { analysis, replay: { video, overlay, frames, trail, release } };
+    const barTrail = [];
+    frames.forEach((f, i) => {
+      const p = plates[i];
+      f.bar = p ? toFrame(p, aspect) : null;
+      if (f.bar) barTrail.push(f.bar);
+      f.barCount = barTrail.length;
+    });
+    return { analysis, replay: { video, overlay, frames, trail: barTrail, release } };
   } catch (err) {
     release();
     throw err;

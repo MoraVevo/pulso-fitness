@@ -14,12 +14,13 @@ import {
   toVideoAnalysis,
   validVideoAnalysis,
   scaleFromEstatura,
-  barPoints,
+  loadPoint,
+  clipRange,
   downsamplePoints,
 } from "../dist/kinematics.js";
 
 // Índices de landmarks usados por el motor.
-const IDX = { lHip: 23, lKnee: 25, lAnkle: 27, rHip: 24, rKnee: 26, rAnkle: 28, lWrist: 15, rWrist: 16 };
+const IDX = { lShoulder: 11, rShoulder: 12, lHip: 23, lKnee: 25, lAnkle: 27, rHip: 24, rKnee: 26, rAnkle: 28, lWrist: 15, rWrist: 16 };
 
 // Genera un fotograma sintético donde la rodilla forma exactamente el ángulo dado,
 // con fémur y tibia de longitud 0.3 en unidades normalizadas del video.
@@ -38,6 +39,9 @@ function frameWithKneeAngle(degT, t) {
   lm[IDX.rAnkle] = point(0.51, 0.5 + d / 2);
   lm[IDX.lWrist] = point(0.62, 0.45 - d / 2);
   lm[IDX.rWrist] = point(0.63, 0.45 - d / 2);
+  // La carga de la sentadilla se sigue con los hombros.
+  lm[IDX.lShoulder] = point(0.55, 0.3 - d / 2);
+  lm[IDX.rShoulder] = point(0.56, 0.3 - d / 2);
   return { t, lm };
 }
 
@@ -184,10 +188,61 @@ test("la deriva de barra mide el desvío horizontal del recorrido", () => {
   const straight = analyzeSquat(frames);
   assert.equal(straight.summary.barDriftPct, 0);
   for (const f of frames) {
-    for (const i of [IDX.lWrist, IDX.rWrist]) f.lm[i].x += (f.t % 0.4) * 0.06;
+    for (const i of [IDX.lShoulder, IDX.rShoulder]) f.lm[i].x += (f.t % 0.4) * 0.06;
   }
   const wob = analyzeSquat(frames);
   assert.ok(wob.summary.barDriftPct > 0);
+});
+
+test("una repetición que termina al cortar el video también cuenta", () => {
+  const frames = syntheticFrames({ reps: 3 });
+  // El último ciclo termina de subir en 2 × 3.8 + 3.8 s; se corta ahí mismo.
+  const cut = frames.filter((f) => f.t <= 11.4);
+  assert.equal(analyzeSquat(cut).summary.repCount, 3);
+  // Si se corta a media subida no está completa y no se cuenta.
+  assert.equal(analyzeSquat(frames.filter((f) => f.t <= 10.8)).summary.repCount, 2);
+});
+
+test("la proporción del video no altera los ángulos ni la escala", () => {
+  const frames = syntheticFrames({ reps: 2 });
+  const base = analyzeLift(frames, { estaturaCm: 175 });
+  for (const aspect of [9 / 16, 16 / 9]) {
+    // Lo que entregaría MediaPipe para el mismo cuerpo en un cuadro no cuadrado.
+    const stretched = frames.map((f) => ({
+      ...f,
+      lm: f.lm.map((p) => p && { ...p, x: p.x / Math.min(1, aspect), y: p.y / Math.min(1, 1 / aspect) }),
+    }));
+    const fixed = analyzeLift(stretched, { estaturaCm: 175, aspect });
+    assert.equal(fixed.summary.avgRomDeg, base.summary.avgRomDeg);
+    assert.equal(fixed.summary.meanConcentricVel, base.summary.meanConcentricVel);
+    assert.notEqual(analyzeLift(stretched).summary.avgRomDeg, base.summary.avgRomDeg);
+  }
+});
+
+test("en sentadilla la carga se sigue con los hombros y en press con las muñecas", () => {
+  const { lm } = syntheticFrames({ reps: 1 })[0];
+  assert.ok(Math.abs(loadPoint(lm, "squat").x - 0.555) < 1e-9);
+  assert.ok(Math.abs(loadPoint(lm, "bench").x - 0.625) < 1e-9);
+  assert.equal(loadPoint(null, "squat"), null);
+});
+
+test("el recorte respeta la duración, el mínimo y el máximo", () => {
+  assert.deepEqual(clipRange(3, 20, 30), { start: 3, end: 20 });
+  // El inicio empuja al fin y el fin empuja al inicio.
+  assert.deepEqual(clipRange(19.5, 20, 30, "start"), { start: 19.5, end: 21.5 });
+  assert.deepEqual(clipRange(10, 9, 30, "end"), { start: 7, end: 9 });
+  assert.deepEqual(clipRange(29.9, 30, 30, "start"), { start: 28, end: 30 });
+  // Un video largo se limita a 2 minutos.
+  assert.deepEqual(clipRange(0, 300, 300), { start: 0, end: 120 });
+  assert.deepEqual(clipRange(0, 300, 300, "end"), { start: 180, end: 300 });
+  assert.deepEqual(clipRange(0, 1.5, 1.5), { start: 0, end: 1.5 });
+});
+
+test("recortar no cambia lo que se mide", () => {
+  const frames = syntheticFrames({ reps: 3 });
+  const later = frames.map((f) => ({ ...f, t: f.t + 40 }));
+  assert.deepEqual(analyzeSquat(later).reps, analyzeSquat(frames).reps);
+  assert.equal(analyzeSquat(later).durationS, analyzeSquat(frames).durationS);
 });
 
 test("los filtros quitan picos de un fotograma", () => {
@@ -262,6 +317,8 @@ test("validVideoAnalysis rechaza registros dañados", () => {
     (r) => (r.barPath.points.push([0.1, 0.2, 0.3]), r),
     (r) => (r.summary.repCount = 99, r),
     (r) => (r.source = "camara", r),
+    (r) => (r.method = 1, r),
+    (r) => (r.reps[0].posture.torsoDeg = 400, r),
     (r) => (r.quality.visibilityPct = 150, r),
   ];
   for (const mutate of cases) {
@@ -347,7 +404,7 @@ test("los registros de press validan y conservan su tipo", () => {
   assert.equal(validVideoAnalysis(record), true);
   assert.equal(validVideoAnalysis({ ...record, kind: "prensa" }), false);
   // un registro antiguo sin kind sigue siendo válido
-  const { kind, ...legacy } = record;
+  const { kind, method, ...legacy } = record;
   assert.equal(validVideoAnalysis(legacy), true);
 });
 

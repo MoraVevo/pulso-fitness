@@ -2,7 +2,9 @@
 // Funciones puras: sin DOM ni dependencias. El análisis ocurre sobre fotogramas
 // ya extraídos, con la forma { t: segundos, lm: landmark[] | null }.
 // Los índices de landmarks usados: cadera 23/24, rodilla 25/26, tobillo 27/28,
-// muñeca 15/16.
+// muñeca 15/16; la revisión de sentadilla añade hombro 11/12, talón 29/30 y punta 31/32.
+
+import { makeClip, validClips, MAX_CLIPS } from "./motion-clip.js";
 
 const VIS_THRESHOLD = 0.5;
 // Cadenas articulares por tipo de levantamiento, con índices del modelo de 33
@@ -25,11 +27,12 @@ const LIFT_JOINTS = {
   },
 };
 const WRISTS = [15, 16];
+const SHOULDERS = [11, 12];
 const THIGH_HEIGHT_RATIO = 0.245;
 
 export const sum = (items, fn) => items.reduce((n, item) => n + fn(item), 0);
-const mean = (xs) => (xs.length ? sum(xs, (x) => x) / xs.length : 0);
-const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
+export const mean = (xs) => (xs.length ? sum(xs, (x) => x) / xs.length : 0);
+export const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
 function percentile(sorted, p) {
   if (!sorted.length) return 0;
@@ -37,7 +40,7 @@ function percentile(sorted, p) {
   return sorted[idx];
 }
 
-const stdev = (xs) => {
+export const stdev = (xs) => {
   if (xs.length < 2) return 0;
   const m = mean(xs);
   return Math.sqrt(sum(xs, (x) => (x - m) ** 2) / (xs.length - 1));
@@ -54,7 +57,7 @@ export function jointAngle(a, b, c) {
   return m === 0 ? 180 : deg(Math.acos(Math.min(1, Math.max(-1, dot / m))));
 }
 
-const visible = (p) => p && (p.visibility === undefined || p.visibility >= VIS_THRESHOLD);
+export const visible = (p) => p && (p.visibility === undefined || p.visibility >= VIS_THRESHOLD);
 
 function sideScore(frames, side) {
   return sum(frames, (f) => {
@@ -97,12 +100,15 @@ export function medianFilter(xs) {
   });
 }
 
-// Media móvil centrada; los null se omiten del promedio.
+// Media móvil centrada; los null se omiten del promedio. Cerca de los bordes la
+// ventana se encoge por ambos lados: con una ventana asimétrica, una repetición que
+// termina justo al cortar el video parecería no haber llegado arriba.
 export function smoothSeries(values, halfWindow = 2) {
   return values.map((_, i) => {
     let total = 0;
     let n = 0;
-    for (let j = i - halfWindow; j <= i + halfWindow; j++) {
+    const half = Math.min(halfWindow, i, values.length - 1 - i);
+    for (let j = i - half; j <= i + half; j++) {
       const v = values[j];
       if (v === null || v === undefined) continue;
       total += v;
@@ -137,18 +143,17 @@ export function interpolateGaps(xs, maxGap = 6) {
   return out;
 }
 
-// Punto de agarre aproximado: punto medio de las muñecas visibles. Si una sola
-// muñeca supera el umbral (agarre a una mano u oclusión), se usa esa.
-export function barPoints(frames) {
-  return frames.map((f) => {
-    if (!f.lm) return null;
-    const lw = visible(f.lm[WRISTS[0]]) ? f.lm[WRISTS[0]] : null;
-    const rw = visible(f.lm[WRISTS[1]]) ? f.lm[WRISTS[1]] : null;
-    if (!lw && !rw) return null;
-    if (lw && rw) return { x: (lw.x + rw.x) / 2, y: (lw.y + rw.y) / 2 };
-    const w = lw || rw;
-    return { x: w.x, y: w.y };
-  });
+// Referencia de la carga: punto medio del par visible, o el único lado visible.
+// En press son las muñecas. En sentadilla son los hombros: la carga descansa en el
+// torso y, en el fondo, el disco tapa las manos y su posición estimada se desvía.
+export function loadPoint(lm, kind = "bench") {
+  if (!lm) return null;
+  const pts = (kind === "squat" ? SHOULDERS : WRISTS).map((i) => lm[i]).filter(visible);
+  return pts.length ? { x: mean(pts.map((p) => p.x)), y: mean(pts.map((p) => p.y)) } : null;
+}
+
+export function barPoints(frames, kind = "bench") {
+  return frames.map((f) => loadPoint(f.lm, kind));
 }
 
 // Rellena huecos del recorrido: en el fondo de la sentadilla la pesa suele ocluir
@@ -265,7 +270,132 @@ export function downsamplePoints(points, max = 60) {
   return out;
 }
 
-export function analyzeLift(frames, { estaturaCm = null, kind = "squat" } = {}) {
+// MediaPipe normaliza x por el ancho e y por el alto. En un video que no es cuadrado
+// esas unidades no son comparables y deforman ángulos y distancias, así que se
+// llevan a una escala común donde el lado mayor del video mide 1.
+export function squarePixels(frames, aspect = 1) {
+  if (!Number.isFinite(aspect) || aspect <= 0 || aspect === 1) return frames;
+  const sx = Math.min(1, aspect);
+  const sy = Math.min(1, 1 / aspect);
+  return frames.map((f) =>
+    f.lm ? { ...f, lm: f.lm.map((p) => (p ? { ...p, x: p.x * sx, y: p.y * sy } : p)) } : f,
+  );
+}
+
+const lean = (a, b) => deg(Math.atan2(Math.abs(a.x - b.x), Math.abs(a.y - b.y)));
+
+// Medidas de postura por repetición, vistas de lado. Cada una es null si las
+// articulaciones que necesita no se ven. No incluye rodillas hacia dentro, que de lado no
+// se ven, ni la curva de la espalda: el rack y quien pasa detrás ensucian su contorno.
+function squatPosture(frames, side, angles, segments, bars) {
+  const offset = side.chain[0] - 23;
+  const series = (ids, fn) =>
+    smoothSeries(
+      medianFilter(
+        frames.map((f) => {
+          const pts = ids.map((i) => f.lm?.[i + offset]);
+          return pts.every(visible) ? fn(...pts) : null;
+        }),
+      ),
+      1,
+    );
+  const thigh = series([23, 25], (hip, knee) =>
+    deg(Math.atan2(knee.y - hip.y, Math.abs(knee.x - hip.x))),
+  );
+  const torso = series([11, 23], lean);
+  const shin = series([25, 27], lean);
+  const heel = series([25, 27, 29, 31], (knee, ankle, h, toe) =>
+    (100 * (toe.y - h.y)) / Math.max(0.01, Math.hypot(knee.x - ankle.x, knee.y - ankle.y)),
+  );
+  const mid = (xs) => {
+    const valid = xs.filter((v) => v !== null && v !== undefined);
+    return valid.length ? median(valid) : null;
+  };
+  const around = (xs, i) => mid(xs.slice(Math.max(0, i - 2), i + 3));
+  const r1 = (v) => (v === null ? null : round(v));
+  // Pie apoyado: referencia tomada con la persona de pie entre repeticiones.
+  const standing = mid(
+    heel.filter((_, i) => angles[i] !== null && angles[i] > 150 &&
+      i >= (segments[0]?.start ?? 0) - 15 && i <= (segments.at(-1)?.end ?? 0) + 15),
+  );
+  return segments.map((seg) => {
+    const torsoDeg = around(torso, seg.bottom);
+    // Primera mitad de la subida: si el tronco se inclina más, la cadera sube antes.
+    const half = angles[seg.bottom] + (angles[seg.end] - angles[seg.bottom]) / 2;
+    let to = seg.bottom;
+    while (to < seg.end && (angles[to] === null || angles[to] < half)) to++;
+    const rising = torso.slice(seg.bottom, to + 1).filter((v) => v !== null);
+    const heelBottom = around(heel, seg.bottom);
+    const path = bars.slice(seg.start, seg.end + 1).filter((p) => p !== null);
+    let barShiftPct = null;
+    if (path.length > 4) {
+      const xs = path.map((p) => p.x);
+      const ys = path.map((p) => p.y);
+      const height = Math.max(...ys) - Math.min(...ys);
+      if (height > 0.02) barShiftPct = (100 * (Math.max(...xs) - Math.min(...xs))) / height;
+    }
+    return {
+      thighDeg: r1(around(thigh, seg.bottom)),
+      torsoDeg: r1(torsoDeg),
+      shinDeg: r1(around(shin, seg.bottom)),
+      torsoRiseDeg: torsoDeg === null || !rising.length ? null : r1(Math.max(0, Math.max(...rising) - torsoDeg)),
+      heelLiftPct: heelBottom === null || standing === null ? null : r1(heelBottom - standing),
+      barShiftPct: r1(barShiftPct),
+    };
+  });
+}
+
+// Hacia dónde mira la persona en la imagen: 1 a la derecha y -1 a la izquierda.
+export function facingOf(frames) {
+  const steps = frames.flatMap(({ lm }) =>
+    [[29, 31], [30, 32]].filter(([h, t]) => visible(lm?.[h]) && visible(lm?.[t])).map(([h, t]) => lm[t].x - lm[h].x),
+  );
+  return steps.length && median(steps) < 0 ? -1 : 1;
+}
+
+// Cada sentadilla como movimiento para el modelo 3D: ángulos con signo, porque una
+// espinilla o un torso pueden pasar de la vertical.
+function squatClips(frames, side, angles, segments, times, facing) {
+  const offset = side.chain[0] - 23;
+  // Fuera de estos ángulos no es una sentadilla sino la pose fallando, por ejemplo al
+  // salir de cuadro para detener la grabación: ese fotograma se descarta.
+  const series = (from, to, sign, max) =>
+    smoothSeries(
+      medianFilter(
+        frames.map((f) => {
+          const [a, b] = [f.lm?.[from + offset], f.lm?.[to + offset]];
+          if (!visible(a) || !visible(b)) return null;
+          const v = sign * deg(Math.atan2(facing * (b.x - a.x), a.y - b.y));
+          return v >= -15 && v <= max ? v : null;
+        }),
+      ),
+      1,
+    );
+  const [shin, thigh, torso] = [series(27, 25, 1, 55), series(25, 23, -1, 130), series(23, 11, 1, 85)];
+  return segments.slice(0, MAX_CLIPS).map((seg, k) => {
+    const top = Math.max(...angles.slice(seg.start, seg.end + 1).filter((v) => v !== null));
+    const low = angles[seg.bottom];
+    const depth = angles.map((v) => (v === null ? null : (100 * (top - v)) / Math.max(1, top - low)));
+    return makeClip({ type: "rep", rep: k + 1, times, from: seg.start, to: seg.end, series: { shin, thigh, torso, depth } });
+  }).filter(Boolean);
+}
+
+// Cuánto se separan los dos hombros en la imagen frente al largo del tronco: cerca
+// de 0 en una vista lateral y alto si la cámara está de frente o en diagonal.
+export function shoulderSpread(frames, segments) {
+  const ratios = [];
+  for (const seg of segments)
+    for (const f of frames.slice(seg.start, seg.end + 1)) {
+      const [ls, rs, lh, rh] = [11, 12, 23, 24].map((i) => f.lm?.[i]);
+      if (![ls, rs, lh, rh].every(visible)) continue;
+      const trunk = Math.hypot((ls.x + rs.x - lh.x - rh.x) / 2, (ls.y + rs.y - lh.y - rh.y) / 2);
+      if (trunk > 0.02) ratios.push(Math.abs(ls.x - rs.x) / trunk);
+    }
+  return ratios.length ? round(median(ratios), 2) : null;
+}
+
+export function analyzeLift(source, { estaturaCm = null, kind = "squat", aspect = 1 } = {}) {
+  const frames = squarePixels(source, aspect);
   const joints = LIFT_JOINTS[kind] || LIFT_JOINTS.squat;
   const left = sideScore(frames, joints.sides[0]);
   const right = sideScore(frames, joints.sides[1]);
@@ -278,10 +408,13 @@ export function analyzeLift(frames, { estaturaCm = null, kind = "squat" } = {}) 
     times.length > 1
       ? round(1 / Math.max(0.001, median(times.slice(1).map((t, i) => t - times[i]))), 2)
       : 0;
-  const durationS = times.length ? round(times[times.length - 1], 2) : 0;
+  const durationS = times.length ? round(times[times.length - 1] - times[0], 2) : 0;
 
   const segments = segmentReps(angles);
-  const bars = interpolateBarPath(barPoints(frames), 12);
+  const loadTrack = interpolateBarPath(barPoints(frames, kind), 12);
+  const smoothAxis = (k) => smoothSeries(medianFilter(loadTrack.map((p) => (p ? p[k] : null))), 1);
+  const [barXs, barYs] = [smoothAxis("x"), smoothAxis("y")];
+  const bars = barXs.map((x, i) => (x === null || barYs[i] === null ? null : { x, y: barYs[i] }));
   const cmPerUnit = estaturaCm ? scaleFromEstatura(frames, side, estaturaCm, joints.scaleRatio) : null;
 
   // Barra en el fotograma pedido; si esa muñeca no se ve, busca el punto válido más próximo.
@@ -296,6 +429,8 @@ export function analyzeLift(frames, { estaturaCm = null, kind = "squat" } = {}) 
     return null;
   };
 
+  const posture = kind === "squat" ? squatPosture(frames, side, angles, segments, bars) : null;
+  const facing = posture ? facingOf(frames) : 1;
   const reps = segments.map((seg, k) => {
     // El máximo se busca desde la vuelta arriba de la rep anterior: ahí está la
     // extensión completa, no solo el instante en que cruzó la zona alta.
@@ -333,6 +468,7 @@ export function analyzeLift(frames, { estaturaCm = null, kind = "squat" } = {}) 
       concentricMs: conMs,
       pauseMs,
       concentricVel: conVel,
+      ...(posture ? { posture: posture[k] } : {}),
     };
   });
 
@@ -340,7 +476,9 @@ export function analyzeLift(frames, { estaturaCm = null, kind = "squat" } = {}) 
   const avgRom = mean(roms);
   const consistency = roms.length > 1 ? Math.max(0, round(100 * (1 - stdev(roms) / avgRom))) : null;
 
-  const tracked = bars.filter((p) => p !== null);
+  // Solo dentro de las repeticiones: sacar la barra del soporte también la desplaza.
+  const inReps = segments.length ? bars.slice(segments[0].start, segments.at(-1).end + 1) : bars;
+  const tracked = inReps.filter((p) => p !== null);
   let barDriftPct = null;
   if (tracked.length > 4) {
     const xs = tracked.map((p) => p.x);
@@ -352,7 +490,7 @@ export function analyzeLift(frames, { estaturaCm = null, kind = "squat" } = {}) 
 
   const visByFrame = frames.map((f) => {
     if (!f.lm) return 0;
-    const idx = [...side.chain, ...WRISTS];
+    const idx = [...side.chain, ...(kind === "squat" ? SHOULDERS : WRISTS)];
     return mean(idx.map((i) => (f.lm[i] ? f.lm[i].visibility ?? 1 : 0)));
   });
   const framesTracked = visByFrame.filter((v) => v > 0).length;
@@ -376,13 +514,16 @@ export function analyzeLift(frames, { estaturaCm = null, kind = "squat" } = {}) 
           : null,
       barDriftPct,
     },
-    barPath: { points: downsamplePoints(bars).map((p) => [round(p.x, 4), round(p.y, 4)]) },
+    barPath: { points: downsamplePoints(inReps).map((p) => [round(p.x, 4), round(p.y, 4)]) },
     quality: {
       visibilityPct: round(mean(visByFrame) * 100),
       framesAnalyzed: frames.length,
       framesTracked,
     },
     scaleCmPerUnit: cmPerUnit,
+    ...(posture
+      ? { shoulderSpread: shoulderSpread(frames, segments), facing, clips: squatClips(frames, side, angles, segments, times, facing) }
+      : {}),
   };
 }
 
@@ -391,9 +532,25 @@ export function analyzeSquat(frames, opts = {}) {
   return analyzeLift(frames, { ...opts, kind: "squat" });
 }
 
-function median(xs) {
+export function median(xs) {
   const sorted = [...xs].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
+}
+
+export const MIN_CLIP_SECONDS = 2;
+export const MAX_CLIP_SECONDS = 120;
+
+// Ajusta los extremos de un recorte a la duración del video y a su mínimo y máximo.
+// Al chocar los extremos cede el que no se está moviendo.
+export function clipRange(start, end, duration, moving = "start") {
+  const min = Math.min(MIN_CLIP_SECONDS, duration);
+  const fit = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  if (moving === "start") {
+    const s = fit(start, 0, duration - min);
+    return { start: s, end: fit(end, s + min, Math.min(duration, s + MAX_CLIP_SECONDS)) };
+  }
+  const e = fit(end, min, duration);
+  return { start: fit(start, Math.max(0, e - MAX_CLIP_SECONDS), e - min), end: e };
 }
 
 // Convierte un análisis en el registro compacto que vive en el estado.
@@ -403,7 +560,13 @@ export function toVideoAnalysis(analysis, { id, date, exerciseId, createdAt }) {
     date,
     exerciseId,
     source: "video",
-    kind: analysis.kind === "bench" ? "bench" : "squat",
+    // 2: ángulos corregidos por la proporción del video. Sin este campo, el registro
+    // es anterior y sus grados y velocidades no son comparables con los nuevos.
+    method: 2,
+    kind: ["bench", "hinge"].includes(analysis.kind) ? analysis.kind : "squat",
+    ...(analysis.kind === "hinge"
+      ? { variant: analysis.variant, plateSeen: analysis.plateSeen, pulls: analysis.pulls }
+      : {}),
     fps: analysis.fps,
     durationS: analysis.durationS,
     reps: analysis.reps.map((r) => ({
@@ -413,6 +576,8 @@ export function toVideoAnalysis(analysis, { id, date, exerciseId, createdAt }) {
       eccentricMs: r.eccentricMs,
       concentricMs: r.concentricMs,
       pauseMs: r.pauseMs,
+      ...(r.posture ? { posture: r.posture } : {}),
+      ...(r.hinge ? { hinge: r.hinge } : {}),
     })),
     summary: {
       repCount: analysis.summary.repCount,
@@ -427,12 +592,32 @@ export function toVideoAnalysis(analysis, { id, date, exerciseId, createdAt }) {
     velocityUnit: analysis.scaleCmPerUnit ? "cm" : "rel",
     barPath: { points: analysis.barPath.points },
     quality: analysis.quality,
+    ...(analysis.shoulderSpread === undefined ? {} : { shoulderSpread: analysis.shoulderSpread }),
+    // Movimiento para verlo en 3D. Los registros anteriores y el press no lo tienen.
+    ...(analysis.clips?.length ? { facing: analysis.facing, clips: analysis.clips } : {}),
     createdAt,
   };
 }
 
 const num = (v, min, max) =>
   typeof v === "number" && isFinite(v) && v >= min && v <= max;
+
+const optional = (v, min, max) => v === null || num(v, min, max);
+
+const postureCheck = (p) =>
+  p &&
+  typeof p === "object" &&
+  optional(p.thighDeg, -90, 90) &&
+  optional(p.torsoDeg, 0, 90) &&
+  optional(p.shinDeg, 0, 90) &&
+  optional(p.torsoRiseDeg, 0, 90) &&
+  optional(p.heelLiftPct, -1e5, 1e5) &&
+  optional(p.barShiftPct, 0, 1e5);
+
+// Medidas de peso muerto: del arranque desde el suelo o de la bisagra del rumano.
+const HINGE_FIELDS = ["hipStartPct", "hipsFirstPct", "rollCm", "pathCm", "torsoDeg", "hipDropPct", "barForwardCm", "lockoutDeg", "backDeg", "backRoundDeg"];
+const hingeCheck = (h) =>
+  h && typeof h === "object" && HINGE_FIELDS.every((k) => h[k] === undefined || optional(h[k], -1e4, 1e4));
 
 const repCheck = (r) =>
   r &&
@@ -442,7 +627,9 @@ const repCheck = (r) =>
   num(r.maxDeg, 0, 360) &&
   num(r.eccentricMs, 0, 60000) &&
   num(r.concentricMs, 0, 60000) &&
-  num(r.pauseMs, 0, 60000);
+  num(r.pauseMs, 0, 60000) &&
+  (r.posture === undefined || postureCheck(r.posture)) &&
+  (r.hinge === undefined || hingeCheck(r.hinge));
 
 // Validador del registro persistido, al estilo de validCardioRecord.
 export function validVideoAnalysis(r) {
@@ -458,7 +645,15 @@ export function validVideoAnalysis(r) {
     r.exerciseId.length > 0 &&
     r.exerciseId.length <= 60 &&
     r.source === "video" &&
-    (r.kind === undefined || r.kind === "squat" || r.kind === "bench") &&
+    (r.method === undefined || r.method === 2) &&
+    (r.shoulderSpread === undefined || optional(r.shoulderSpread, 0, 1000)) &&
+    (r.kind === undefined || ["squat", "bench", "hinge"].includes(r.kind)) &&
+    (r.variant === undefined || r.variant === "rdl" || r.variant === "floor") &&
+    (r.plateSeen === undefined || typeof r.plateSeen === "boolean") &&
+    (r.pulls === undefined ||
+      (Array.isArray(r.pulls) && r.pulls.length <= 50 && r.pulls.every((p) => hingeCheck(p) && num(p.atS, 0, 600)))) &&
+    (r.facing === undefined || r.facing === 1 || r.facing === -1) &&
+    (r.clips === undefined || validClips(r.clips)) &&
     num(r.fps, 0.5, 120) &&
     num(r.durationS, 0, 600) &&
     Array.isArray(r.reps) &&

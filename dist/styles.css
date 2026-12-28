@@ -3517,6 +3517,343 @@ dialog:has(.routine-builder) > .modal-header {
   color: var(--muted);
   font-size: 11px;
 }
+.video-file.chosen {
+  flex-direction: row;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+  margin: 4px 0;
+  border: 0;
+  color: var(--accent);
+  font-size: 13px;
+}
+.video-file.chosen .icon {
+  width: 16px;
+  height: 16px;
+}
+.video-file.chosen small {
+  display: none;
+}
+.trim-preview {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--ink);
+}
+.trim-preview video {
+  display: block;
+  max-width: 100%;
+  height: min(46vh, 380px);
+  object-fit: contain;
+  cursor: pointer;
+}
+.trim-play {
+  position: absolute;
+  inset: 0;
+  width: 52px;
+  height: 52px;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.trim-play svg {
+  width: 28px;
+  height: 28px;
+  margin: auto;
+  display: block;
+  fill: var(--accent);
+}
+.dragging .trim-play,
+.trim-play.playing {
+  opacity: 0;
+  pointer-events: none;
+}
+.trim-time {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(25, 37, 59, 0.78);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* Los tiradores quedan fuera del tramo: el margen les deja sitio en los extremos. */
+.trim-strip {
+  position: relative;
+  height: 58px;
+  margin: 12px 20px 10px;
+  touch-action: none;
+  user-select: none;
+}
+.trim-strip canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 4px;
+  background: var(--soft);
+}
+.trim-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(244, 246, 250, 0.78);
+}
+.trim-shade.left {
+  left: 0;
+}
+.trim-shade.right {
+  right: 0;
+}
+.trim-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-block: 3px solid var(--accent);
+}
+.trim-handle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: var(--accent);
+  cursor: ew-resize;
+  touch-action: none;
+}
+/* Zona táctil de 44 px sin engrosar el tirador. */
+.trim-handle::before {
+  content: "";
+  position: absolute;
+  inset: -6px -12px;
+}
+.trim-handle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 3px;
+  height: 18px;
+  margin: auto;
+  border-radius: 2px;
+  background: #fff;
+}
+.trim-handle.start {
+  right: 100%;
+  border-radius: 10px 0 0 10px;
+}
+.trim-handle.end {
+  left: 100%;
+  border-radius: 0 10px 10px 0;
+}
+.trim-head {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 3px rgba(25, 37, 59, 0.7);
+  pointer-events: none;
+}
+.trim-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.trim-tip[hidden] {
+  display: none;
+}
+.trim-tip .icon {
+  width: 16px;
+  height: 16px;
+}
+.video-private {
+  text-align: center;
+}
+/* Técnica en 3D */
+.form-3d {
+  margin-bottom: 18px;
+}
+.form-open {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.form-open:hover {
+  background: var(--accent-tint);
+}
+.form-open-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.form-open-icon svg,
+.form-toggle svg {
+  width: 22px;
+  height: 22px;
+  fill: #fff;
+}
+.form-open strong,
+.form-open small {
+  display: block;
+}
+.form-open small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.form-stage {
+  position: relative;
+  height: min(56vh, 420px);
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.form-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.form-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 20px;
+  color: var(--muted);
+  text-align: center;
+}
+.form-legend {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.form-legend[hidden] {
+  display: none;
+}
+.form-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #e8874a;
+}
+.form-legend .ideal::before {
+  background: #7f9cf0;
+}
+.form-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.form-tabs button,
+.form-clips button,
+.form-speed {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.form-tabs button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(25, 37, 59, 0.12);
+}
+.form-note {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  font-size: 14px;
+  text-align: center;
+}
+.form-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.form-controls input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--accent);
+}
+.form-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+.form-speed {
+  flex: none;
+  width: 44px;
+}
+.form-speed[aria-pressed="true"],
+.form-clips button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.form-clips {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.form-clips button {
+  flex: 1 0 auto;
+  min-width: 36px;
+  padding: 0 6px;
+}
 .video-progress {
   height: 8px;
   border-radius: 6px;
@@ -3554,6 +3891,125 @@ dialog:has(.routine-builder) > .modal-header {
 .video-stats span {
   color: var(--muted);
   font-size: 10px;
+}
+.video-review {
+  margin-bottom: 16px;
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.review-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.review-score {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: center;
+  min-width: 76px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.review-score strong {
+  font-size: 30px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.review-score span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.review-score.review {
+  background: var(--orange);
+  color: var(--ink);
+}
+.video-review + .video-review {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.video-review h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+.video-review > p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.review-item {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.review-item summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.review-item summary::-webkit-details-marker {
+  display: none;
+}
+.review-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
+}
+.review-mark .icon {
+  width: 15px;
+  height: 15px;
+}
+.review-item.limit .review-mark,
+.review-item.review .review-mark {
+  background: var(--orange);
+  color: var(--ink);
+}
+.review-item.unknown .review-mark {
+  color: var(--muted);
+}
+.review-main {
+  flex: 1;
+  min-width: 0;
+}
+.review-main small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.review-status {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.review-item.review .review-status {
+  color: var(--ink);
+}
+.review-item > p {
+  margin: 0 0 10px;
+  padding-left: 38px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.review-item + .help-text {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 .video-path-wrap {
   margin-top: 12px;

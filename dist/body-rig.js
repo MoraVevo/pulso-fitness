@@ -416,7 +416,7 @@ function rowHeightAt(seconds) {
   return 1 - ease((t - 1.45) / 1.95);
 }
 
-function gripArmPose(side, bar, gripWidth, handPitch, shoulderOffset, pole, handRoll = 0) {
+export function gripArmPose(side, bar, gripWidth, handPitch, shoulderOffset, pole, handRoll = 0) {
   const sign = side === "right" ? -1 : 1;
   const joints = armJoints(side);
   const shoulder = joints.shoulder.map((value, i) => value * RAW_TO_METERS + shoulderOffset[i]);
@@ -714,7 +714,7 @@ function bulgarianRearLeg(side, centerHip, depth) {
   return { ...plantedLegPose(hip, knee, ankle, 0), footPitch };
 }
 
-function plantedLegPose(hip, knee, ankle, footYaw) {
+export function plantedLegPose(hip, knee, ankle, footYaw) {
   const thighDir = unit(sub(knee, hip));
   const shinDir = unit(sub(ankle, knee));
   return { hip, knee, ankle, thighDir, shinDir, footYaw,

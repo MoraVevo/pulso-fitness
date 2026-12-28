@@ -78,7 +78,7 @@ export function llmDigest(state, { days = 90, now = localDate() } = {}) {
     .map((r) => ({
       fecha: r.date,
       ejercicio: exerciseNames.get(r.exerciseId) || r.exerciseId,
-      tipo: r.kind === "bench" ? "press (codo)" : "sentadilla (rodilla)",
+      tipo: r.kind === "bench" ? "press (codo)" : r.kind === "hinge" ? "peso muerto (torso)" : "sentadilla (rodilla)",
       repeticiones: r.summary.repCount,
       rom_medio_grados: r.summary.avgRomDeg,
       bajar_s: r1(r.summary.avgEccentricMs / 1000),
