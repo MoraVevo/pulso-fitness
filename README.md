@@ -120,6 +120,7 @@ El texto no se envía a ningún servicio automáticamente: sale del dispositivo 
 - `dist/deadlift.js`: repeticiones y medidas del peso muerto a partir de la pose y del disco.
 - `dist/plate-tracker.js`: localización y seguimiento del disco de la barra en imágenes en gris.
 - `dist/back-curve.js`: curva de la espalda a partir de la silueta.
+- `dist/motion.js`: transiciones de ventanas, páginas y pestañas; respeta «reducir movimiento» del sistema.
 - `dist/form-viewer.js`, `dist/form-pose.js` y `dist/motion-clip.js`: vista 3D de la repetición y de la técnica de referencia.
 - `dist/body-model.js`: piezas del modelo anatómico que comparten el laboratorio y la vista 3D.
 - `dist/video-analyzer.js`: carga diferida de MediaPipe y recorrido de fotogramas del video en el navegador.

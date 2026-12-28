@@ -39,8 +39,8 @@ const SQUAT = [
         : v < -5
           ? `Cadera por debajo de la rodilla (${r0(-v)}°)`
           : `Muslo casi paralelo al suelo (${r0(Math.abs(v))}°)`,
-    why: "Bajar hasta que la cadera llega a la altura de la rodilla exige más recorrido a glúteos y cuádriceps.",
-    tip: "Baja un poco más si puedes mantener los talones apoyados y el torso firme. Si no puedes, prueba con menos carga.",
+    why: "Llevar la cadera a la altura de la rodilla trabaja más glúteos y cuádriceps.",
+    tip: "Baja un poco más si mantienes los talones apoyados y el torso firme; si no, usa menos carga.",
   },
   {
     id: "torso",
@@ -56,8 +56,8 @@ const SQUAT = [
       const mid = (k) => r0(median(reps.map((r) => r.posture?.[k]).filter((x) => x != null)));
       return `Torso a ${mid("torsoDeg")}° y espinilla a ${mid("shinDeg")}° de la vertical`;
     },
-    why: "Inclinarse es normal y depende de tus proporciones. Se compara con la espinilla porque, si el torso cae mucho más que ella, la espalda baja asume más trabajo.",
-    tip: "Deja que las rodillas avancen un poco más y mantén el pecho firme. Con la barra baja en la espalda, algo más de inclinación es normal.",
+    why: "Inclinarse es normal; si el torso cae mucho más que la espinilla, la espalda baja trabaja de más.",
+    tip: "Deja que las rodillas avancen un poco más y mantén el pecho firme. Con barra baja, algo más de inclinación es normal.",
   },
   {
     id: "rise",
@@ -68,8 +68,8 @@ const SQUAT = [
     pick: (r) => r.posture?.torsoRiseDeg,
     value: (v) =>
       v < 3 ? "El torso mantiene su ángulo al subir" : `El torso se inclina ${r0(v)}° más al empezar a subir`,
-    why: "Si la cadera sube antes que el pecho, el torso cae hacia delante y las piernas dejan de empujar en equipo con la espalda.",
-    tip: "Empuja el suelo y sube el pecho y la cadera a la vez. Si ocurre al final de la serie, puede ser fatiga.",
+    why: "Si la cadera sube antes que el pecho, el torso cae hacia delante.",
+    tip: "Empuja el suelo y sube el pecho y la cadera a la vez.",
   },
   {
     id: "bar",
@@ -78,7 +78,7 @@ const SQUAT = [
     bad: 35,
     pick: (r) => r.posture?.barShiftPct,
     value: (v) => `Se desvía un ${r0(v)}% de lo que sube y baja`,
-    why: "Un recorrido casi vertical mantiene el peso sobre el medio pie. Se mide con los hombros, porque el disco suele tapar las manos.",
+    why: "Un recorrido casi vertical mantiene el peso sobre el medio pie.",
     tip: "Reparte el peso en todo el pie y procura que la barra baje y suba por la misma línea.",
   },
   {
@@ -88,8 +88,8 @@ const SQUAT = [
     bad: 30,
     pick: (r) => r.posture?.heelLiftPct,
     value: (v) => (v <= 15 ? "Sin un levantamiento evidente" : "Parecen levantarse en el fondo"),
-    why: "Los talones apoyados dan estabilidad. El video solo permite ver levantamientos evidentes: uno pequeño puede pasar inadvertido.",
-    tip: "Compruébalo en el video. Si se levantan, prueba a separar algo más los pies, trabajar la movilidad del tobillo o usar calzado con tacón.",
+    why: "Los talones apoyados dan estabilidad; el video solo ve levantamientos evidentes.",
+    tip: "Si se levantan, separa algo más los pies, trabaja la movilidad del tobillo o usa calzado con tacón.",
   },
   {
     id: "descent",
@@ -98,7 +98,7 @@ const SQUAT = [
     bad: 700,
     pick: (r) => r.eccentricMs,
     value: (v) => `Bajas en ${seconds(v)}`,
-    why: "Una bajada controlada ayuda a llegar al fondo en la misma posición cada vez. No hace falta que sea lenta.",
+    why: "Una bajada controlada ayuda a llegar al fondo igual cada vez.",
     tip: "Frena la bajada: cuenta al menos un segundo hasta el fondo.",
   },
   {
@@ -128,7 +128,7 @@ const SQUAT = [
 
 const DESCENT = {
   ...SQUAT.find((c) => c.id === "descent"),
-  why: "Una bajada controlada mantiene la barra pegada a las piernas y la tensión en los isquiotibiales.",
+  why: "Una bajada controlada mantiene la barra pegada a las piernas.",
 };
 
 const LOCKOUT = {
@@ -138,7 +138,7 @@ const LOCKOUT = {
   bad: 20,
   pick: (r) => r.hinge?.lockoutDeg,
   value: (v) => (v <= 12 ? "Terminas erguido" : `Terminas con el torso a ${r0(v)}° de la vertical`),
-  why: "Terminar de pie, con la cadera extendida, completa el trabajo de los glúteos.",
+  why: "Terminar con la cadera extendida completa el trabajo de los glúteos.",
   tip: "Aprieta los glúteos arriba hasta quedar recto, sin echarte hacia atrás.",
 };
 
@@ -151,8 +151,8 @@ const BACK = {
   bad: 40,
   pick: (r) => r.hinge?.backDeg,
   value: (v) => (v <= 20 ? "Se mantiene casi recta" : `Se redondea unos ${r0(v)}°`),
-  why: "Con la espalda firme, la fuerza de las piernas llega a la barra. Si se redondea con peso, la zona baja soporta más carga.",
-  tip: "Baja la carga, saca el pecho y tensa el abdomen antes de tirar. Mira tu espalda en el video para confirmarlo.",
+  why: "Si se redondea con peso, la zona baja soporta más carga.",
+  tip: "Baja la carga, saca el pecho y tensa el abdomen antes de tirar. Confírmalo en el video.",
 };
 
 const RDL = [
@@ -164,7 +164,7 @@ const RDL = [
     bad: 40,
     pick: (r) => r.hinge?.torsoDeg,
     value: (v) => `El torso baja hasta ${r0(v)}° de la vertical`,
-    why: "Inclinarse desde la cadera es lo que estira los isquiotibiales. El tope útil depende de tu flexibilidad.",
+    why: "Inclinarte desde la cadera estira los isquiotibiales; el tope depende de tu flexibilidad.",
     tip: "Lleva la cadera más atrás hasta notar el estiramiento detrás del muslo, sin redondear la espalda.",
   },
   {
@@ -175,8 +175,8 @@ const RDL = [
     bad: 45,
     pick: (r) => r.hinge?.hipDropPct,
     value: (v) => (v <= 25 ? "La cadera va atrás sin apenas bajar" : "La cadera baja como en una sentadilla"),
-    why: "Si la cadera baja en vez de ir hacia atrás, las rodillas se doblan y el trabajo pasa a los cuádriceps.",
-    tip: "Deja las rodillas algo flexionadas y quietas, y empuja la cadera hacia la pared de atrás.",
+    why: "Si la cadera baja en vez de ir atrás, el trabajo pasa a los cuádriceps.",
+    tip: "Mantén las rodillas algo flexionadas y empuja la cadera hacia atrás.",
   },
   {
     id: "close",
@@ -187,7 +187,7 @@ const RDL = [
     pick: (r) => r.hinge?.barForwardCm,
     value: (v) => (v <= 2 ? "La barra no se aleja al bajar" : `La barra se va unos ${r0(v)} cm hacia delante`),
     why: "Cuanto más lejos está la barra, más esfuerzo recae en la espalda baja.",
-    tip: "Desliza la barra por los muslos y aprieta las axilas, como si exprimieras una naranja.",
+    tip: "Desliza la barra por los muslos y aprieta las axilas.",
   },
   BACK,
   DESCENT,
@@ -222,7 +222,7 @@ const FLOOR = [
         : v >= 10
           ? "Cadera solo un poco por encima de la rodilla"
           : "Cadera a la altura de la rodilla, como en una sentadilla",
-    why: "Con la cadera muy baja, las rodillas se adelantan y la espinilla queda en el camino de la barra.",
+    why: "Con la cadera muy baja, la espinilla queda en el camino de la barra.",
     tip: "Empieza con la cadera más alta, entre la rodilla y el hombro, y la espinilla casi vertical.",
   },
   {
@@ -233,8 +233,8 @@ const FLOOR = [
     bad: 25,
     pick: (r) => r.hinge?.hipsFirstPct,
     value: (v) => (v <= 10 ? "La cadera no se adelanta a la barra" : "La cadera sube antes de que la barra despegue"),
-    why: "Si la cadera sube primero, empezaste demasiado bajo: el cuerpo busca su posición real con la barra aún en el suelo.",
-    tip: "Antes de tirar, saca pecho y tensa los brazos hasta oír el clic de la barra. La cadera no debe moverse.",
+    why: "Si la cadera sube primero, empezaste demasiado bajo.",
+    tip: "Antes de tirar, saca pecho y tensa los brazos. La cadera no debe moverse.",
   },
   {
     id: "roll",
@@ -244,8 +244,8 @@ const FLOOR = [
     bad: 4,
     pick: (r) => r.hinge?.rollCm,
     value: (v) => (v <= 1.5 ? "La barra no rueda" : `La barra rueda unos ${r0(v)} cm hacia ti antes de despegar`),
-    why: "Si la barra viene rodando, llega a la espinilla con impulso y despega en un punto distinto cada vez.",
-    tip: "Coloca primero los pies, con la barra sobre el medio pie. Acerca tú la espinilla hasta rozarla, sin mover la barra.",
+    why: "Si la barra rueda, llega a la espinilla con impulso y despega en otro punto cada vez.",
+    tip: "Pon la barra sobre el medio pie y acerca tú la espinilla hasta rozarla, sin mover la barra.",
   },
   {
     id: "path",

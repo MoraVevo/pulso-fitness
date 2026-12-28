@@ -11,6 +11,7 @@
   --orange: #df9b6c;
   --blue: #8da5b8;
   --radius: 20px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-family: "DM Sans", sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -123,18 +124,15 @@ svg {
   letter-spacing: -1.5px;
   padding: 0 15px;
 }
+.sidebar .brand {
+  margin-bottom: 40px;
+}
 .brand img {
   width: 35px;
   height: 35px;
 }
 .brand-dot {
   color: #4566a9;
-}
-.brand-sub {
-  font-size: 10px;
-  letter-spacing: 2.1px;
-  color: var(--muted);
-  margin: 10px 0 45px 17px;
 }
 .nav-label {
   font-size: 10px;
@@ -193,11 +191,6 @@ svg {
   width: 21px;
   color: #244bb8;
   margin-bottom: 8px;
-}
-.side-note p {
-  color: var(--muted);
-  font-size: 11px;
-  margin: 5px 0 12px;
 }
 .text-btn {
   border: 0;
@@ -330,13 +323,6 @@ svg {
   align-items: center;
   margin-bottom: 25px;
 }
-.eyebrow {
-  font-size: 10px;
-  letter-spacing: 2px;
-  font-weight: 650;
-  color: #53627a;
-  margin-bottom: 9px;
-}
 .subtitle {
   color: var(--muted);
   font-size: 12px;
@@ -370,12 +356,12 @@ svg {
   height: 16px;
 }
 .btn.primary {
-  background: var(--accent);
+  background: linear-gradient(160deg, #3560d2, var(--accent) 65%);
   color: #fff;
   border-color: var(--accent);
 }
 .btn.primary:hover {
-  background: #244bb8;
+  background: var(--accent);
 }
 .btn.lime {
   background: var(--accent-tint);
@@ -1353,10 +1339,21 @@ svg {
   color: var(--muted);
   border-radius: 7px;
 }
-.tab.active {
+.tabs { isolation: isolate; }
+.tab { position: relative; transition: color 0.2s; }
+.tab.active { color: var(--accent); }
+/* El fondo va aparte para poder deslizarse entre pestañas (motion.js). */
+.tab.active::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
   background: #fff;
-  color: var(--accent);
-  box-shadow: 0 1px 4px #19253b08;
+  box-shadow: 0 1px 5px #19253b1a;
+  content: "";
 }
 .tab-live {
   display: inline-block;
@@ -1613,10 +1610,11 @@ dialog {
   color: var(--ink);
 }
 dialog::backdrop {
-  background: #19253b52;
-  backdrop-filter: blur(4px);
+  background: linear-gradient(160deg, #19253b4d, #244bb847);
+  -webkit-backdrop-filter: blur(9px) saturate(1.15);
+  backdrop-filter: blur(9px) saturate(1.15);
 }
-dialog[open]:has(.set-picker-modal) {
+dialog:is([open], .closing):has(.set-picker-modal) {
   width: min(420px, calc(100% - 30px));
   max-height: none;
   overflow: visible;
@@ -1838,6 +1836,8 @@ body {
   max-height: 390px;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #19253b40 transparent;
 }
 .movement-heading {
   position: sticky;
@@ -1865,6 +1865,8 @@ body {
   max-height: 310px;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #19253b40 transparent;
 }
 .routine-draft-row {
   display: flex;
@@ -1919,7 +1921,7 @@ body {
   border: 1px dashed var(--line);
   border-radius: 12px;
 }
-dialog[open]:has(.routine-builder) {
+dialog:is([open], .closing):has(.routine-builder) {
   display: flex;
   flex-direction: column;
   width: min(720px, calc(100% - 30px));
@@ -2133,8 +2135,10 @@ dialog:has(.routine-builder) > .modal-header {
   position: fixed;
   bottom: 25px;
   left: calc(50% + 115px);
-  transform: translate(-50%, 20px);
-  background: #284e3b;
+  transform: translate(-50%, 20px) scale(0.96);
+  background: linear-gradient(135deg, #22335aeb, #19253beb);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
   color: white;
   padding: 13px 21px;
   border-radius: 10px;
@@ -2143,7 +2147,7 @@ dialog:has(.routine-builder) > .modal-header {
   opacity: 0;
   pointer-events: none;
   z-index: 100;
-  transition: 0.2s;
+  transition: opacity 0.2s, transform 0.36s var(--ease);
   max-width: calc(100% - 30px);
   text-align: center;
 }
@@ -2255,9 +2259,6 @@ dialog:has(.routine-builder) > .modal-header {
   }
   .brand {
     font-size: 26px;
-  }
-  .brand-sub {
-    font-size: 8px;
   }
   .main {
     margin-left: 195px;
@@ -2421,10 +2422,6 @@ dialog:has(.routine-builder) > .modal-header {
   .page-heading h1 {
     font-size: 25px;
     letter-spacing: -0.8px;
-  }
-  .eyebrow {
-    font-size: 8px;
-    letter-spacing: 1.7px;
   }
   .subtitle {
     font-size: 11px;
@@ -2833,6 +2830,7 @@ dialog:has(.routine-builder) > .modal-header {
   *,
   *::before,
   *::after {
+    animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
   }
@@ -3025,35 +3023,6 @@ dialog:has(.routine-builder) > .modal-header {
 .muscle-volume .source-note {
   font-size: 9px;
 }
-.example-timeline {
-  display: grid;
-  gap: 16px;
-  padding: 5px 0 22px;
-}
-.example-timeline > div {
-  display: grid;
-  grid-template-columns: 42px 1fr;
-  column-gap: 10px;
-}
-.example-timeline span {
-  grid-row: 1/3;
-  align-self: center;
-  font-size: 9px;
-  background: #edf2e5;
-  color: #778f60;
-  padding: 8px 5px;
-  border-radius: 7px;
-  text-align: center;
-}
-.example-timeline strong {
-  font-size: 12px;
-  font-weight: 550;
-}
-.example-timeline small {
-  font-size: 10px;
-  color: var(--muted);
-  margin-top: 4px;
-}
 .roles-table {
   width: 100%;
   margin-top: 20px;
@@ -3163,9 +3132,6 @@ dialog:has(.routine-builder) > .modal-header {
     width: 28px;
     height: 28px;
   }
-  .example-timeline {
-    gap: 13px;
-  }
 }
 .energy-breakdown {
   display: flex;
@@ -3230,7 +3196,7 @@ dialog:has(.routine-builder) > .modal-header {
   .cardio-modal .field input, .cardio-modal .field select { min-height: 46px; font-size: 16px; }
   .cardio-modal .field:has(input[type="date"]) { grid-column: 1 / -1; }
   .cardio-modal .field:has(#cardio-minutes) { grid-column: 1 / -1; }
-  dialog[open]:has(.cardio-modal) {
+  dialog:is([open], .closing):has(.cardio-modal) {
     position: fixed;
     inset: auto 0 0;
     width: 100%;
@@ -3282,7 +3248,7 @@ dialog:has(.routine-builder) > .modal-header {
   }
 }
 @media (max-width: 720px) {
-  dialog[open]:has(.set-picker-modal) {
+  dialog:is([open], .closing):has(.set-picker-modal) {
     position: fixed;
     inset: auto 0 0;
     width: 100%;
@@ -3343,6 +3309,7 @@ dialog:has(.routine-builder) > .modal-header {
   height: 20px;
 }
 .day-cardio {
+  margin-top: 18px;
   --detail-inset: clamp(14px, 3.5vw, 22px);
 }
 .day-cardio .exercise-top {
@@ -4090,7 +4057,6 @@ dialog:has(.routine-builder) > .modal-header {
 .muscle-popover small { display: block; margin-bottom: 8px; color: var(--muted); }
 .muscle-popover button { margin-top: 6px; }
 .muscle-exercise-dialog { width: min(900px, calc(100vw - 32px)); max-width: none; max-height: min(88vh, 850px); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: 0 18px 70px #19253b40; }
-.muscle-exercise-dialog::backdrop { background: #101a2bcc; }
 .muscle-exercise-panel { max-height: min(88vh, 850px); overflow-y: auto; padding: 16px; background: var(--paper); }
 .muscle-exercise-header { position: sticky; z-index: 1; top: -16px; margin: -16px -16px 14px; padding: 16px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .muscle-exercise-header h2 { margin: 12px 0 4px; color: var(--ink); font: 700 19px Manrope, sans-serif; }
@@ -4163,3 +4129,78 @@ dialog:has(.routine-builder) > .modal-header {
 .composition-grid small { font-size: 10px; color: var(--muted); }
 .composition-grid strong { font-size: 15px; }
 @media (max-width: 600px) { .composition-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* Movimiento: ventanas, páginas y controles. Solo opacidad y transform, para que
+   vaya fluido en celulares; prefers-reduced-motion lo apaga todo más arriba. */
+dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  margin: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #19253b40 transparent;
+  transition: overlay 0.2s allow-discrete;
+}
+dialog::backdrop { transition: overlay 0.2s allow-discrete; }
+dialog[open] { animation: dialog-in 0.34s var(--ease); }
+dialog[open]::backdrop { animation: fade-in 0.26s ease-out; }
+dialog.closing { display: block; pointer-events: none; animation: dialog-out 0.2s ease-in forwards; }
+dialog.closing::backdrop { animation: fade-out 0.2s ease-in forwards; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(26px) scale(0.96); } }
+@keyframes dialog-out { to { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@media (max-width: 720px) {
+  dialog[open]:has(.set-picker-modal, .cardio-modal) { animation-name: sheet-in; }
+  dialog.closing:has(.set-picker-modal, .cardio-modal) { animation-name: sheet-out; }
+}
+
+#page[data-enter] > * { animation: enter-up 0.42s var(--ease) backwards; }
+#page[data-enter] > :nth-child(2) { animation-delay: 40ms; }
+#page[data-enter] > :nth-child(3) { animation-delay: 80ms; }
+#page[data-enter] > :nth-child(n + 4) { animation-delay: 120ms; }
+#page[data-enter="left"] > *, #page[data-enter="right"] > * { animation-delay: 0ms; }
+#page[data-enter="left"] > * { animation-name: enter-left; }
+#page[data-enter="right"] > * { animation-name: enter-right; }
+/* Entre pestañas, el título y las propias pestañas no se mueven. */
+#page:is([data-enter="left"], [data-enter="right"]) > :is(.page-heading, .tabs) { animation: none; }
+#page[data-enter] .muscle-track i { transform-origin: left; animation: grow-x 0.7s var(--ease) 0.12s backwards; }
+@keyframes enter-up { from { opacity: 0; transform: translateY(14px); } }
+@keyframes enter-left { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes enter-right { from { opacity: 0; transform: translateX(22px); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+
+.btn, .icon-btn, .set-picker-trigger { transition: background-color 0.15s, border-color 0.15s, box-shadow 0.2s, transform 0.2s var(--ease); }
+.btn:active, .icon-btn:active, .set-picker-trigger:active { transform: scale(0.96); }
+.set-entry.just-saved { animation: set-saved 0.7s ease-out; }
+@keyframes set-saved { 0% { background: #a9c0ff; transform: scale(0.98); } 35% { transform: scale(1.01); } }
+.rest-timer { background: #ffffffc7; -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+.rest-timer.entering { animation: rise-in 0.4s var(--ease); }
+.muscle-popover { animation: rise-in 0.3s var(--ease); }
+.muscle-animation-viewer { animation: fade-in 0.25s ease-out; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(18px); } }
+
+@supports selector(::details-content) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; overflow: clip; opacity: 0; transition: height 0.28s var(--ease), opacity 0.2s, content-visibility 0.28s allow-discrete; }
+  details[open]::details-content { height: auto; opacity: 1; }
+}
+
+/* Luz ambiental muy tenue detrás de las tarjetas. */
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(60% 38% at 12% 0%, #cddaff8c, transparent),
+    radial-gradient(55% 34% at 100% 16%, #f8dfcd70, transparent);
+  content: "";
+  pointer-events: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  dialog::backdrop, .toast, .rest-timer { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .rest-timer { background: var(--paper); }
+}

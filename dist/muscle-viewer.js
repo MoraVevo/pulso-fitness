@@ -1,3 +1,4 @@
+import { dismissDialog } from "./motion.js";
 import * as THREE from "./vendor/three/three.module.js";
 import { GLTFLoader } from "./vendor/three/GLTFLoader.js";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
@@ -28,7 +29,7 @@ function showExercises(info, onBack) {
       // la animación en pantalla completa. Se carga bajo demanda porque cada
       // una arma el modelo completo (10 MB y su propio contexto WebGL).
       const media = `<div class="muscle-exercise-media muscle-exercise-animation"><button type="button" class="muscle-animation-play" data-animation-src="${html(animation)}" data-animation-title="${html(exercise.name)}" aria-label="Ver animación 3D de ${html(exercise.name)} en pantalla completa"><img class="muscle-exercise-thumb" src="${html(animationThumb(exercise.id))}" alt="" loading="lazy"><span class="muscle-animation-cue" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z"/></svg>Ver en 3D</span></button><div class="muscle-exercise-art" hidden>${art}</div></div>`;
-      return `<article class="muscle-exercise-card has-animation">${media}<div class="muscle-exercise-copy"><span class="muscle-exercise-role ${role}">${role === "direct" ? "Directo" : "Indirecto"}</span> <span class="muscle-exercise-badge">Animación 3D</span><h3>${html(exercise.name)}</h3><p>${html(exercise.equipment)}</p></div></article>`;
+      return `<article class="muscle-exercise-card has-animation">${media}<div class="muscle-exercise-copy"><span class="muscle-exercise-role ${role}">${role === "direct" ? "Directo" : "Indirecto"}</span><h3>${html(exercise.name)}</h3><p>${html(exercise.equipment)}</p></div></article>`;
     }
     const media = videoId
       ? `<div class="muscle-exercise-media"><img class="muscle-exercise-thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg" alt="Miniatura del video: ${html(exercise.name)}" loading="lazy"><div class="muscle-exercise-art" hidden>${art}</div></div>`
@@ -38,12 +39,12 @@ function showExercises(info, onBack) {
       : `<span class="muscle-video-missing">Video por verificar</span>`;
     return `<article class="muscle-exercise-card">${media}<div class="muscle-exercise-copy"><span class="muscle-exercise-role ${role}">${role === "direct" ? "Directo" : "Indirecto"}</span><h3>${html(exercise.name)}</h3><p>${html(exercise.equipment)}</p>${link}</div></article>`;
   }).join("");
-  panel.innerHTML = `<div class="muscle-exercise-header"><button type="button" class="btn small" data-muscle-exercises-back>Volver al modelo</button><h2 id="muscle-exercise-title" tabindex="-1">Ejercicios para ${html(info.label)}</h2></div>${matches.length ? `<div class="muscle-exercise-list">${cards}</div>` : '<div class="muscle-exercise-empty"><strong>Este músculo no tiene ejercicios en el catálogo.</strong><p>Prueba con otra región del modelo.</p></div>'}`;
+  panel.innerHTML = `<div class="muscle-exercise-header"><button type="button" class="btn small" data-muscle-exercises-back>Volver al modelo</button><h2 id="muscle-exercise-title" tabindex="-1">Ejercicios para ${html(info.label)}</h2></div>${matches.length ? `<div class="muscle-exercise-list">${cards}</div>` : '<div class="muscle-exercise-empty"><strong>Sin ejercicios para este músculo.</strong></div>'}`;
   dialog.append(panel);
   document.body.append(dialog);
   dialog.showModal();
   const close = () => {
-    dialog.remove();
+    dismissDialog(dialog, () => dialog.remove());
     onBack();
   };
   panel.querySelector("[data-muscle-exercises-back]").addEventListener("click", () => {
@@ -173,20 +174,20 @@ export async function showMuscleModel(container, breakdown) {
       heading.textContent = info.label;
       const count = document.createElement("p");
       if (!info.isMuscle) {
-        count.textContent = "Esta estructura no es un músculo; Pulso no le asigna series.";
+        count.textContent = "Esta estructura no es un músculo.";
       } else if (info.dataState === "recorded" || info.dataState === "zero") {
         count.textContent = `${info.direct} series directas · ${info.indirect} indirectas esta semana`;
       } else if (info.dataState === "no-records") {
         count.textContent = "Sin series registradas esta semana.";
       } else if (info.dataState === "unspecified") {
-        count.textContent = `Hay series de ${info.group}, pero no tienen detalle anatómico para calcular este músculo.`;
+        count.textContent = `Hay series de ${info.group} sin detalle anatómico.`;
       } else {
-        count.textContent = "Pulso no tiene datos específicos para este músculo.";
+        count.textContent = "Sin datos para este músculo.";
       }
       card.append(heading, count);
       if (info.dataState === "recorded" && info.unspecified > 0) {
         const note = document.createElement("small");
-        note.textContent = `Hay ${info.unspecified} series de ${info.group} sin detalle anatómico; no se incluyen en este conteo.`;
+        note.textContent = `${info.unspecified} series de ${info.group} sin detalle anatómico; no cuentan aquí.`;
         card.append(note);
       }
       if (info.shared) {

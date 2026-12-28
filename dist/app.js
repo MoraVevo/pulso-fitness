@@ -1,3 +1,4 @@
+import { cancelDismiss, dismissDialog, enterPage, glideTabs, isDismissing, measureTabs, morphDialog } from "./motion.js";
 import {
   sum,
   localDate,
@@ -342,9 +343,8 @@ function heading(
   title,
   subtitle,
   actions = "",
-  eyebrow = "TU ESPACIO, TU RITMO",
 ) {
-  return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}</div><div class="heading-actions">${actions}</div></div>`;
+  return `<div class="page-heading"><div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}</div><div class="heading-actions">${actions}</div></div>`;
 }
 function getSession() {
   return (
@@ -354,6 +354,7 @@ function getSession() {
   );
 }
 function render() {
+  const tabsBefore = measureTabs();
   const nav = [
     ["home", "home", "Resumen"],
     ["training", "dumbbell", "Entrenamiento"],
@@ -362,13 +363,13 @@ function render() {
   const navItem = ([id, ico, label]) =>
     `<button class="nav-btn ${view === id ? "active" : ""}" data-nav="${id}">${icon(ico)}${label}${view === id ? '<i class="dot"></i>' : ""}</button>`;
   $("#app").innerHTML =
-    `<aside class="sidebar"><div class="brand"><img src="icon.svg" alt="">pulso<span class="brand-dot">.</span></div><p class="brand-sub">PEQUEÑOS PASOS. GRAN CAMBIO.</p><div class="nav-label">MI DÍA A DÍA</div><nav aria-label="Navegación principal">${nav.map(navItem).join("")}<div class="nav-label second">A MI MEDIDA</div>${[
+    `<aside class="sidebar"><div class="brand"><img src="icon.svg" alt="">pulso<span class="brand-dot">.</span></div><div class="nav-label">MI DÍA A DÍA</div><nav aria-label="Navegación principal">${nav.map(navItem).join("")}<div class="nav-label second">A MI MEDIDA</div>${[
       ["goals", "target", "Mis objetivos"],
     ]
       .map(navItem)
       .join(
         "",
-      )}</nav><div class="sidebar-bottom"><div class="side-note">${icon("leaf")}<strong>El progreso está en lo simple.</strong><p>Un registro a la vez. Construye hábitos que se queden contigo.</p><button class="text-btn" data-action="export">Guardar una copia ${icon("download")}</button></div><div class="profile"><div class="avatar">${esc((state.goals.name || "Tú").slice(0, 2).toUpperCase())}</div><div><strong>${esc(state.goals.name || "Tu espacio")}</strong><small>${state.demo ? "Vista de ejemplo" : "Mi diario personal"}</small></div>${iconButton("settings", "settings", "Configurar objetivos")}</div></div></aside><main class="main"><header class="topbar"><div class="mobile-brand"><img src="icon.svg" alt="">pulso.</div><div class="breadcrumb">Mi espacio <span>/</span> <strong>${pageNames[view]}</strong></div><div class="top-actions"><span class="status-chip"><i></i>${storageFailed ? "Guardado no disponible" : "Guardado en este dispositivo"}</span><div class="date-control">${icon("calendar")}<input id="selected-date" type="date" value="${selectedDate}" max="${today()}" aria-label="Fecha del diario"></div>${iconButton("download", "export", "Exportar copia de seguridad")}</div></header>${state.demo ? `<div class="demo-banner"><span>${icon("spark")} Estás explorando con datos de ejemplo.</span><button class="text-btn" data-action="start">Empezar mis registros ${icon("arrow")}</button></div>` : ""}${storageFailed ? '<div class="info-box">El almacenamiento no está disponible. Exporta una copia antes de cerrar.</div>' : ""}<div id="page">${{ home: homePage, nutrition: nutritionPage, training: trainingPage, progress: progressPage, library: libraryPage, goals: goalsPage }[view]()}</div></main><nav class="mobile-nav" aria-label="Navegación móvil"><span class="nav-pill" aria-hidden="true"></span>${[
+      )}</nav><div class="sidebar-bottom"><div class="side-note">${icon("leaf")}<button class="text-btn" data-action="export">Guardar una copia ${icon("download")}</button></div><div class="profile"><div class="avatar">${esc((state.goals.name || "Tú").slice(0, 2).toUpperCase())}</div><div><strong>${esc(state.goals.name || "Tu espacio")}</strong><small>${state.demo ? "Vista de ejemplo" : "Mi diario personal"}</small></div>${iconButton("settings", "settings", "Configurar objetivos")}</div></div></aside><main class="main"><header class="topbar"><div class="mobile-brand"><img src="icon.svg" alt="">pulso.</div><div class="breadcrumb">Mi espacio <span>/</span> <strong>${pageNames[view]}</strong></div><div class="top-actions"><span class="status-chip"><i></i>${storageFailed ? "Guardado no disponible" : "Guardado en este dispositivo"}</span><div class="date-control">${icon("calendar")}<input id="selected-date" type="date" value="${selectedDate}" max="${today()}" aria-label="Fecha del diario"></div>${iconButton("download", "export", "Exportar copia de seguridad")}</div></header>${state.demo ? `<div class="demo-banner"><span>${icon("spark")} Datos de ejemplo.</span><button class="text-btn" data-action="start">Empezar mis registros ${icon("arrow")}</button></div>` : ""}${storageFailed ? '<div class="info-box">El almacenamiento no está disponible. Exporta una copia antes de cerrar.</div>' : ""}<div id="page">${{ home: homePage, nutrition: nutritionPage, training: trainingPage, progress: progressPage, library: libraryPage, goals: goalsPage }[view]()}</div></main><nav class="mobile-nav" aria-label="Navegación móvil"><span class="nav-pill" aria-hidden="true"></span>${[
         ["home", "home", "Hoy"],
         ["training", "dumbbell", "Entreno"],
         ["progress", "chart", "Progreso"],
@@ -383,6 +384,7 @@ function render() {
   $("#app").insertAdjacentHTML("beforeend", '<div id="rest-timer-slot"></div>');
   syncRestTimer();
   positionMobileNavPill();
+  glideTabs(tabsBefore);
 }
 
 // La píldora activa viaja entre pestañas aunque el nav se regenere en cada render.
@@ -438,6 +440,7 @@ window.addEventListener("resize", positionMobileNavPill);
 document.fonts?.ready.then(positionMobileNavPill);
 
 let restTimerTick = null;
+let restTimerVisible = false;
 function syncRestTimer() {
   clearTimeout(restTimerTick);
   restTimerTick = null;
@@ -446,14 +449,16 @@ function syncRestTimer() {
   document.body.classList.toggle("has-rest-timer", Boolean(timer));
   if (!slot) return;
   if (!timer) {
+    restTimerVisible = false;
     slot.replaceChildren();
     delete slot.dataset.timerKey;
     return;
   }
   const key = JSON.stringify([timer.sessionId, timer.startedAt, timer.exercise.name, timer.setIndex]);
   if (slot.dataset.timerKey !== key) {
-    slot.innerHTML = `<aside class="rest-timer" aria-label="Cronómetro de descanso"><button class="rest-timer-context" type="button" data-action="open-rest-session" aria-label="Volver a la serie ${timer.setIndex + 1} de ${esc(timer.exercise.name)}"><span class="rest-timer-caption">${icon("clock")}Desde la última serie</span><strong>${esc(timer.exercise.name)} · Serie ${timer.setIndex + 1}</strong></button><output class="rest-timer-elapsed" role="timer" aria-live="off" aria-label="Tiempo transcurrido"></output><button class="rest-timer-stop" type="button" data-action="stop-rest-timer" aria-label="Detener cronómetro">${icon("x")}</button></aside>`;
+    slot.innerHTML = `<aside class="rest-timer${restTimerVisible ? "" : " entering"}" aria-label="Cronómetro de descanso"><button class="rest-timer-context" type="button" data-action="open-rest-session" aria-label="Volver a la serie ${timer.setIndex + 1} de ${esc(timer.exercise.name)}"><span class="rest-timer-caption">${icon("clock")}Desde la última serie</span><strong>${esc(timer.exercise.name)} · Serie ${timer.setIndex + 1}</strong></button><output class="rest-timer-elapsed" role="timer" aria-live="off" aria-label="Tiempo transcurrido"></output><button class="rest-timer-stop" type="button" data-action="stop-rest-timer" aria-label="Detener cronómetro">${icon("x")}</button></aside>`;
     slot.dataset.timerKey = key;
+    restTimerVisible = true;
   }
   slot.querySelector(".rest-timer-elapsed").textContent = elapsedTimeLabel(timer.elapsedMs);
   if (!document.hidden) restTimerTick = setTimeout(syncRestTimer, 1000);
@@ -493,7 +498,7 @@ function trainingCard() {
     })
     .join(
       "",
-    )}</div><div class="card-foot"><span>${icon("chart")} ${fmt(stats.sets)} series completadas</span><span>¡Sigue sumando!</span></div></article>`;
+    )}</div><div class="card-foot"><span>${icon("chart")} ${fmt(stats.sets)} series completadas</span></div></article>`;
 }
 function weekChart() {
   const days = weekDays(selectedDate),
@@ -504,8 +509,8 @@ function weekChart() {
 }
 function homePage() {
   const w = weightStats(state.weights, selectedDate);
-  const greeting = selectedDate === today() ? "Cada día cuenta." : `Tu día, ${dateLabel(selectedDate)}.`;
-  return `${heading(greeting, "Tu entrenamiento y tu progreso, en un solo lugar.", button("Registrar peso", "weight", "scale", "") + button("Nueva sesión", "new-session", "plus"))}<div class="grid-2">${trainingCard()}<article class="card weight-card"><div><div class="weight-label">Tu peso más reciente</div><div class="weight-content"><div><span class="big-number">${w.latest !== null ? fmt(w.latest, 1) : "—"}</span><span class="unit">kg</span></div>${w.change !== null ? `<span class="delta">${w.change > 0 ? "+" : ""}${fmt(w.change, 1)} kg entre medias</span>` : ""}</div></div>${miniWeightChart()}${iconButton("plus", "weight", "Registrar peso")}</article></div><article class="card goal-card spacer-top"><div class="goal-icon">${icon("target")}</div><div><h3>Tu objetivo, a tu medida</h3><p>${state.goals.mode === "lose" ? "Perder peso" : state.goals.mode === "gain" ? "Ganar peso" : "Mantener peso"} · ${fmt(state.goals.weight, 1)} kg de objetivo<br>${state.goals.sessions} entrenamientos por semana</p></div>${iconButton("arrow", "settings", "Editar objetivos")}</article>`;
+  const greeting = selectedDate === today() ? "Hoy" : dateLabel(selectedDate);
+  return `${heading(greeting, "", button("Registrar peso", "weight", "scale", "") + button("Nueva sesión", "new-session", "plus"))}<div class="grid-2">${trainingCard()}<article class="card weight-card"><div><div class="weight-label">Tu peso más reciente</div><div class="weight-content"><div><span class="big-number">${w.latest !== null ? fmt(w.latest, 1) : "—"}</span><span class="unit">kg</span></div>${w.change !== null ? `<span class="delta">${w.change > 0 ? "+" : ""}${fmt(w.change, 1)} kg entre medias</span>` : ""}</div></div>${miniWeightChart()}${iconButton("plus", "weight", "Registrar peso")}</article></div><article class="card goal-card spacer-top"><div class="goal-icon">${icon("target")}</div><div><h3>Tu objetivo</h3><p>${state.goals.mode === "lose" ? "Perder peso" : state.goals.mode === "gain" ? "Ganar peso" : "Mantener peso"} · ${fmt(state.goals.weight, 1)} kg de objetivo<br>${state.goals.sessions} entrenamientos por semana</p></div>${iconButton("arrow", "settings", "Editar objetivos")}</article>`;
 }
 function miniWeightChart() {
   const ws = state.weights
@@ -537,28 +542,25 @@ function nutritionPage() {
 function metrics() {
   const s = currentTrainingStats();
   return `<div class="metrics-4">${[
-    [s.sessions, "Sesiones del periodo", "sesiones completadas"],
-    [s.sets, "Series realizadas", "series"],
+    [s.sessions, "Sesiones completadas", ""],
+    [s.sets, "Series realizadas", ""],
     [fmt(s.volume), "Volumen con carga", "kg × reps"],
     [s.rir === null ? "—" : fmt(s.rir, 1), "RIR medio", "reps en reserva"],
   ]
     .map(
       ([value, label, unit]) =>
-        `<article class="card metric"><h3>${label}</h3><strong class="big-number">${value}</strong><p>${unit}</p></article>`,
+        `<article class="card metric"><h3>${label}</h3><strong class="big-number">${value}</strong>${unit ? `<p>${unit}</p>` : ""}</article>`,
     )
     .join("")}</div>`;
 }
 function periodControl() {
   const stats = currentTrainingStats();
-  return `<section class="period-control" aria-label="Periodo de entrenamiento"><div><strong>Tu volumen, con perspectiva</strong><p>${dateLabel(stats.start, { day: "numeric", month: "short", year: "numeric" })} — ${dateLabel(stats.end, { day: "numeric", month: "short", year: "numeric" })} · hasta la fecha del diario</p></div><div class="tabs no-margin" role="group" aria-label="Elegir periodo"><button class="tab ${trainingMode() === "rolling" ? "active" : ""}" data-training-window="rolling" aria-pressed="${trainingMode() === "rolling"}">Últimos 7 días</button><button class="tab ${trainingMode() === "week" ? "active" : ""}" data-training-window="week" aria-pressed="${trainingMode() === "week"}">Semana calendario</button></div></section>`;
-}
-function muscleOverview() {
-  return `<div class="grid-2 muscle-overview">${muscleVolumeCard()}<div><article class="card"><div class="section-heading"><div><h2>Distintos ejercicios. El mismo músculo.</h2><p>Un registro que conecta toda tu semana.</p></div>${icon("target")}</div><div class="example-timeline"><div><span>LUN</span><strong>Press de banca</strong><small>3 series de ejemplo</small></div><div><span>MIÉ</span><strong>Press de pecho en máquina</strong><small>3 series de ejemplo</small></div><div><span>DOM</span><strong>Flexiones (push ups)</strong><small>3 series de ejemplo</small></div></div><div class="info-box no-margin">En este ejemplo: <strong>pecho, 9 directas</strong>; <strong>deltoides y tríceps, 9 indirectas cada uno</strong>. El conteo se actualiza al completar tus series.</div><p class="help-text spacer-top">Los últimos 7 días incluyen la fecha elegida y los 6 días anteriores. Al avanzar la fecha, las series más antiguas salen automáticamente del periodo.</p></article><article class="card spacer-top"><h3>${exercises.length} ejercicios, muchas formas de entrenar</h3><p class="help-text spacer-top">Barra, mancuernas, poleas, máquinas y peso corporal. Los ejercicios personalizados también participan en el conteo.</p><p class="help-text spacer-top">Las series directas e indirectas se registran por separado. El total de participación cuenta una serie por cada músculo asignado; no expresa una equivalencia de estímulo entre ejercicios.</p><p class="source-note">Puedes adaptar los músculos de cada ejercicio a su variante con el botón ${icon("target").replace('class="icon', 'style="display:inline;width:12px;height:12px" class="icon')} de la sesión. <a href="https://www.acefitness.org/resources/everyone/exercise-library/" target="_blank" rel="noopener">Biblioteca de referencia de movimientos: ACE</a>.</p>${button("Crear sesión", "new-session", "plus", "full spacer-top")}</article></div></div>`;
+  return `<section class="period-control" aria-label="Periodo de entrenamiento"><div><p>${dateLabel(stats.start, { day: "numeric", month: "short", year: "numeric" })} — ${dateLabel(stats.end, { day: "numeric", month: "short", year: "numeric" })}</p></div><div class="tabs no-margin" role="group" aria-label="Elegir periodo"><button class="tab ${trainingMode() === "rolling" ? "active" : ""}" data-training-window="rolling" aria-pressed="${trainingMode() === "rolling"}">Últimos 7 días</button><button class="tab ${trainingMode() === "week" ? "active" : ""}" data-training-window="week" aria-pressed="${trainingMode() === "week"}">Semana calendario</button></div></section>`;
 }
 function trainingPage() {
   const session = getSession();
   const liveToday = state.sessions.some((s) => s.date === selectedDate && !s.finished);
-  return `${heading("Fuerza y cardio.", "", button("Nueva sesión", "new-session", "plus"), "ENTRENAMIENTO")}<div class="tabs" role="tablist" aria-label="Entrenamiento">${[
+  return `${heading("Entrenamiento", "", button("Nueva sesión", "new-session", "plus"))}<div class="tabs" role="tablist" aria-label="Entrenamiento">${[
     ["session", "Sesión del día"],
     ["volume", "Volumen por músculo"],
     ["routines", "Rutinas"],
@@ -570,9 +572,9 @@ function trainingPage() {
     )
     .join("")}</div>${tab === "session" ? "" : periodControl()}${tab === "session" ? "" : metrics()}${
     tab === "volume"
-      ? patternOverview() + muscleOverview()
+      ? patternOverview() + `<div class="spacer-top">${muscleVolumeCard()}</div>`
       : tab === "session"
-        ? `<div class="grid-2 workout-grid"><article class="card">${selectedDate !== today() ? button("Volver a hoy", "session-today", "calendar", "small") : ""}${session ? sessionEditor(session) : empty("Tu próxima sesión empieza aquí.", "", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleModelCard()}</div></div>`
+        ? `<div class="grid-2 workout-grid"><article class="card">${selectedDate !== today() ? button("Volver a hoy", "session-today", "calendar", "small") : ""}${session ? sessionEditor(session) : empty("Sin sesión este día.", "", "new-session", "Crear sesión", "dumbbell")}${dayCardioSection()}${dayVideoSection()}</article><div>${muscleModelCard()}</div></div>`
         : tab === "routines"
           ? routinesPage()
           : historyPage()
@@ -605,12 +607,12 @@ function patternOverview() {
     ["Core", totals.core, "series", "kg de volumen"],
     ["Cardio", { sets: fmt(cardio.minutes, cardio.minutes % 1 ? 1 : 0), volume: cardio.kcal }, "minutos", "kcal activas"],
   ];
-  return `<section class="card pattern-overview"><div class="section-heading"><div><h2>Por patrón de movimiento</h2><p>${periodLabel()} · hasta la fecha del diario</p></div>${icon("target")}</div><div class="pattern-grid">${cells
+  return `<section class="card pattern-overview"><div class="section-heading"><div><h2>Por patrón de movimiento</h2></div>${icon("target")}</div><div class="pattern-grid">${cells
     .map(
       ([label, t, unit, sub]) =>
         `<div class="pattern-cell"><h3>${label}</h3><strong class="big-number">${t.sets}</strong><span>${unit}</span><small>${label === "Cardio" ? `${fmt(t.volume)} kcal activas` : `${fmt(t.volume)} ${sub}`}</small></div>`,
     )
-    .join("")}</div><p class="help-text">Cada serie cuenta una vez en el patrón de su ejercicio, con la misma ventana del desglose por músculo. El cardio se registra por tiempo y sus kcal activas son aproximadas.</p></section>`;
+    .join("")}</div><p class="help-text">Kcal activas aproximadas.</p></section>`;
 }
 function dayCardioSection() {
   const dates = trainingDays(selectedDate, trainingMode()).filter((d) => d <= selectedDate);
@@ -623,7 +625,7 @@ function dayCardioSection() {
     return `<article class="cardio-entry"><div class="cardio-entry-icon">${icon("clock")}</div><div class="cardio-entry-info"><h3>${esc(activity.name)}</h3><p>${esc(activity.label)}</p><span>${fmt(r.minutes, r.minutes % 1 ? 1 : 0)} min · ${r.source === "estimate" ? `Estimación · ${fmt(r.weightKg, 1)} kg` : "Kcal activas introducidas"}</span>${r.notes ? `<p>${esc(r.notes)}</p>` : ""}</div><div class="cardio-entry-energy"><strong>${fmt(r.kcal)}</strong><small>kcal activas</small><div>${iconButton("edit", "edit-cardio", "Editar " + activity.name, `data-id="${r.id}"`)}${iconButton("trash", "delete-cardio", "Eliminar " + activity.name, `data-id="${r.id}"`)}</div></div></article>`;
   }).join("");
   const earlier = [...new Set(records.filter((r) => r.date !== selectedDate).map((r) => r.date))];
-  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("clock")}</div><div><h3>Cardio</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${day.length ? `${fmt(minutes, minutes % 1 ? 1 : 0)} min · ${fmt(cardioTotals(state.cardio, [selectedDate]).kcal)} kcal activas` : "se registra por tiempo"}</p></div>${iconButton("plus", "new-cardio", "Registrar cardio")}</div>${day.length ? rows(day) : ``}${earlier.length ? `<details class="cardio-history"><summary>Otros días del periodo</summary>${earlier.map((d) => `<h3 class="cardio-date">${dateLabel(d, { weekday: "long", day: "numeric", month: "short" })}</h3>${rows(records.filter((r) => r.date === d))}`).join("")}</details>` : ""}<details class="cardio-method"><summary>Cómo se estiman las kcal</summary><p>Se usan la actividad, el tiempo y el peso que confirmas al registrar. Se descuenta el gasto en reposo de ese tiempo: son kcal activas aproximadas, no una medición individual.</p><p>Referencia para adultos de 19 a 59 años. Para otras actividades, intensidades o edades, introduce las kcal activas de tu dispositivo.</p><a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio de Actividades Físicas 2024</a></details></div>`;
+  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("clock")}</div><div><h3>Cardio</h3><p>${day.length ? `${fmt(minutes, minutes % 1 ? 1 : 0)} min · ${fmt(cardioTotals(state.cardio, [selectedDate]).kcal)} kcal activas` : "Sin registros este día"}</p></div>${iconButton("plus", "new-cardio", "Registrar cardio")}</div>${day.length ? rows(day) : ``}${earlier.length ? `<details class="cardio-history"><summary>Otros días del periodo</summary>${earlier.map((d) => `<h3 class="cardio-date">${dateLabel(d, { weekday: "long", day: "numeric", month: "short" })}</h3>${rows(records.filter((r) => r.date === d))}`).join("")}</details>` : ""}<details class="cardio-method"><summary>Cómo se estiman las kcal</summary><p>Actividad, tiempo y peso confirmado, descontando el gasto en reposo. Son kcal activas aproximadas, no una medición individual.</p><p>Referencia para adultos de 19 a 59 años. Para otros casos, usa las kcal activas de tu dispositivo.</p><a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio de Actividades Físicas 2024</a></details></div>`;
 }
 
 function cardioModal(entry) {
@@ -631,7 +633,7 @@ function cardioModal(entry) {
   const date = entry?.date || selectedDate;
   const canEstimate = state.profile?.age >= 19 && state.profile.age <= 59;
   const weight = entry?.weightKg ?? cardioWeightForDate(state, date);
-  openModal(entry ? "Editar cardio" : "Registrar cardio", "Tus minutos también forman parte del diario.", `<form id="cardio-form" class="cardio-modal"><div class="form-grid"><div class="field wide"><label for="cardio-activity">Actividad</label><select id="cardio-activity">${cardioActivities.map((a) => `<option value="${a.id}" ${a.id === activity.groupId ? "selected" : ""}>${a.name}</option>`).join("")}</select></div><div class="field wide"><label for="cardio-effort">Ritmo o intensidad</label><select id="cardio-effort" name="activityId"></select></div><div class="field"><label for="cardio-date">Fecha</label><input id="cardio-date" name="date" type="date" required max="${today()}" value="${date}"></div><div class="field"><label for="cardio-minutes">Duración · min</label><input id="cardio-minutes" name="minutes" type="number" inputmode="decimal" required min="0.1" max="1440" step="0.1" value="${entry?.minutes ?? 30}"></div><div class="field wide"><label for="cardio-source">Calorías activas</label><select id="cardio-source" name="source"><option value="estimate" ${!canEstimate ? "disabled" : ""}>Estimar con duración y peso</option><option value="manual">Introducir kcal de reloj o máquina</option></select></div><div id="cardio-weight-field" class="field wide"><label for="cardio-weight">Peso para este registro · kg</label><input id="cardio-weight" name="weightKg" type="number" inputmode="decimal" required min="30" max="300" step="0.1" value="${weight == null ? "" : Math.round(weight * 10) / 10}"><small>Confirma tu peso en esa fecha. Se conserva con el registro.</small></div><div id="cardio-kcal-field" class="field wide"><label for="cardio-kcal">Kcal activas del dispositivo</label><input id="cardio-kcal" name="kcal" type="number" inputmode="numeric" required min="0" max="20000" step="1" value="${entry?.kcal ?? ""}"><small>Usa calorías activas, sin incluir las calorías en reposo.</small></div><div class="field wide"><label for="cardio-notes">Nota · opcional</label><input id="cardio-notes" name="notes" maxlength="1000" placeholder="Ruta, distancia, sensaciones…" value="${esc(entry?.notes || "")}"></div></div><div class="cardio-preview" aria-live="polite" aria-atomic="true"><output id="cardio-preview"></output><small>Las kcal activas son una referencia del esfuerzo registrado.</small></div><button type="submit" class="btn primary full">${icon("check")}Guardar cardio</button><p id="cardio-estimate-note" class="source-note">Estimación orientativa de kcal activas para adultos de 19 a 59 años. <a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio 2024</a>. No usar durante embarazo o lactancia.</p>${!canEstimate ? '<p class="help-text spacer-top">La estimación requiere un perfil de 19 a 59 años. Puedes registrar las kcal activas de tu dispositivo.</p>' : ""}</form>`);
+  openModal(entry ? "Editar cardio" : "Registrar cardio", "", `<form id="cardio-form" class="cardio-modal"><div class="form-grid"><div class="field wide"><label for="cardio-activity">Actividad</label><select id="cardio-activity">${cardioActivities.map((a) => `<option value="${a.id}" ${a.id === activity.groupId ? "selected" : ""}>${a.name}</option>`).join("")}</select></div><div class="field wide"><label for="cardio-effort">Ritmo o intensidad</label><select id="cardio-effort" name="activityId"></select></div><div class="field"><label for="cardio-date">Fecha</label><input id="cardio-date" name="date" type="date" required max="${today()}" value="${date}"></div><div class="field"><label for="cardio-minutes">Duración · min</label><input id="cardio-minutes" name="minutes" type="number" inputmode="decimal" required min="0.1" max="1440" step="0.1" value="${entry?.minutes ?? 30}"></div><div class="field wide"><label for="cardio-source">Calorías activas</label><select id="cardio-source" name="source"><option value="estimate" ${!canEstimate ? "disabled" : ""}>Estimar con duración y peso</option><option value="manual">Introducir kcal de reloj o máquina</option></select></div><div id="cardio-weight-field" class="field wide"><label for="cardio-weight">Peso para este registro · kg</label><input id="cardio-weight" name="weightKg" type="number" inputmode="decimal" required min="30" max="300" step="0.1" value="${weight == null ? "" : Math.round(weight * 10) / 10}"><small>Confirma tu peso en esa fecha.</small></div><div id="cardio-kcal-field" class="field wide"><label for="cardio-kcal">Kcal activas del dispositivo</label><input id="cardio-kcal" name="kcal" type="number" inputmode="numeric" required min="0" max="20000" step="1" value="${entry?.kcal ?? ""}"><small>Solo calorías activas, sin el gasto en reposo.</small></div><div class="field wide"><label for="cardio-notes">Nota · opcional</label><input id="cardio-notes" name="notes" maxlength="1000" placeholder="Ruta, distancia, sensaciones…" value="${esc(entry?.notes || "")}"></div></div><div class="cardio-preview" aria-live="polite" aria-atomic="true"><output id="cardio-preview"></output><small>Las kcal activas son una referencia del esfuerzo registrado.</small></div><button type="submit" class="btn primary full">${icon("check")}Guardar cardio</button><p id="cardio-estimate-note" class="source-note">Estimación orientativa de kcal activas para adultos de 19 a 59 años. <a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio 2024</a>. No usar durante embarazo o lactancia.</p>${!canEstimate ? '<p class="help-text spacer-top">La estimación requiere un perfil de 19 a 59 años.</p>' : ""}</form>`);
   const form = $("#cardio-form");
   const source = $("#cardio-source");
   const effort = $("#cardio-effort");
@@ -787,7 +789,7 @@ function startVideoReplay() {
 
 function videoStageMarkup() {
   if (!videoReplay) return "";
-  return `<div class="video-stage" id="video-stage"><canvas id="video-canvas"></canvas></div><button class="btn primary full spacer-top" data-action="replay-video">${icon("arrow")}<span id="video-replay-label">Ver el video con el mapeo</span></button><p class="help-text">Esqueleto detectado y recorrido de la carga (${videoReplay.frames.some((f) => f.bar) ? "disco" : videoReplay.kind === "squat" ? "hombros" : "muñecas"}) dibujados sobre tu video. El video no se guarda: esta vista vive solo durante la sesión.</p>`;
+  return `<div class="video-stage" id="video-stage"><canvas id="video-canvas"></canvas></div><button class="btn primary full spacer-top" data-action="replay-video">${icon("arrow")}<span id="video-replay-label">Ver con el mapeo</span></button><p class="help-text">Esqueleto y recorrido de la carga (${videoReplay.frames.some((f) => f.bar) ? "disco" : videoReplay.kind === "squat" ? "hombros" : "muñecas"}) sobre tu video. El video no se guarda: esta vista vive solo durante la sesión.</p>`;
 }
 
 const velLabel = (r) =>
@@ -833,7 +835,7 @@ function dayVideoSection() {
       return `<article class="cardio-entry"><div class="cardio-entry-icon">${icon("spark")}</div><div class="cardio-entry-info"><h3>${esc(ex ? ex.name : r.exerciseId)}</h3>${scoreLabel(r)}<p>ROM media ${fmt(r.summary.avgRomDeg)}° · ${phaseLabel(r.summary.avgEccentricMs)} bajar · ${phaseLabel(r.summary.avgConcentricMs)} subir</p><span>${velLabel(r)}</span></div><div class="cardio-entry-energy"><strong>${r.summary.repCount}</strong><small>reps</small><div>${iconButton("search", "view-video", "Ver análisis", `data-id="${r.id}"`)}${iconButton("trash", "delete-video", "Eliminar análisis", `data-id="${r.id}"`)}</div></div></article>`;
     })
     .join("");
-  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("spark")}</div><div><h3>Análisis por video</h3><p>${dateLabel(selectedDate, { day: "numeric", month: "long" })} · ${records.length ? `${records.length} ${records.length === 1 ? "serie analizada" : "series analizadas"}` : "una serie por video, de lado"}</p></div>${iconButton("plus", "new-video-analysis", "Analizar un video")}</div>${records.length ? rows : `<p class="help-text">Carga un video de una serie para contar repeticiones, medir el recorrido y los tiempos de cada fase, y revisar tu técnica en sentadilla y peso muerto. El video se procesa en tu navegador y no se guarda.</p>`}<details class="cardio-method"><summary>Cómo interpretar el análisis</summary><p>Las medidas salen de la posición estimada del cuerpo en el video. En sentadilla y peso muerto se comparan con criterios de técnica y dan una nota del 1 al 10; en press solo se registran. No son un diagnóstico.</p><p>Para un conteo estable: cámara fija de lado, cuerpo completo visible y una sola serie. Recorta los momentos en que te acomodas antes de analizar.</p><p>La velocidad usa tu estatura para aproximarse a cm/s; sin estatura registrada se muestran unidades relativas del video.</p></details></div>`;
+  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("spark")}</div><div><h3>Análisis por video</h3><p>${records.length ? `${records.length} ${records.length === 1 ? "serie analizada" : "series analizadas"}` : "Una serie por video, de lado"}</p></div>${iconButton("plus", "new-video-analysis", "Analizar un video")}</div>${records.length ? rows : `<p class="help-text">Cuenta tus repeticiones y revisa tu técnica en sentadilla y peso muerto. El video se procesa en tu navegador y no se guarda.</p>`}<details class="cardio-method"><summary>Cómo interpretar el análisis</summary><p>Las medidas son estimadas desde la posición del cuerpo. En sentadilla y peso muerto dan una nota del 1 al 10; en press solo se registran. No son un diagnóstico.</p><p>Para contar bien: cámara fija de lado, cuerpo completo y una sola serie. Recorta los momentos en que te acomodas.</p><p>La velocidad usa tu estatura para aproximar cm/s; sin ella se muestran unidades relativas.</p></details></div>`;
 }
 
 function videoBarPathSvg(points) {
@@ -905,12 +907,12 @@ const shinMarkup = (risk) =>
       ? '<p class="info-box"><strong>La barra podría rozar tu espinilla.</strong> Hay un detalle del arranque por ajustar.</p>'
       : "";
 
-function reviewSection(review, title, text) {
+function reviewSection(review, title) {
   const pending = review.checks
     .filter((c) => c.status === "review" || c.status === "limit")
     .sort((a, b) => REVIEW_ORDER[a.status] - REVIEW_ORDER[b.status]);
   const next = pending.length ? `Empieza por: ${pending[0].label.toLowerCase()}.` : "Mantén esta misma forma cuando subas la carga.";
-  return `<section class="video-review"><div class="review-head"><div class="review-score ${review.verdict}" role="img" aria-label="Nota de técnica: ${review.score} de 10"><strong>${review.score}</strong><span>/10</span></div><div><h3>${title}</h3><p>${review.okCount} de ${review.measured} criterios en rango. ${next}</p></div></div>${shinMarkup(review.shinRisk)}${reviewItems(review.checks)}<p class="help-text">La nota solo cuenta lo que se puede medir de lado, con ángulos que pueden desviarse entre 5° y 15°. ${text.limits}</p></section>`;
+  return `<section class="video-review"><div class="review-head"><div class="review-score ${review.verdict}" role="img" aria-label="Nota de técnica: ${review.score} de 10"><strong>${review.score}</strong><span>/10</span></div><div><h3>${title}</h3><p>${review.okCount} de ${review.measured} criterios en rango. ${next}</p></div></div>${shinMarkup(review.shinRisk)}${reviewItems(review.checks)}</section>`;
 }
 
 function videoReviewMarkup(r) {
@@ -918,7 +920,7 @@ function videoReviewMarkup(r) {
   if (!review) return "";
   const text = REVIEW_TEXT[r.kind === "hinge" ? r.variant : "squat"];
   if (review.reason === "movement")
-    return `<section class="video-review"><h3>Esto no parece una sentadilla</h3><p>La cadera casi no baja en las repeticiones detectadas, así que no se revisó la técnica. Si elegiste otro ejercicio por error, elimina este análisis.</p></section>`;
+    return `<section class="video-review"><h3>Esto no parece una sentadilla</h3><p>La cadera casi no baja, así que no se revisó la técnica. Si elegiste otro ejercicio por error, elimina este análisis.</p></section>`;
   const title = {
     ok: `Tu ${text.name} se ve bien`,
     limit: `Tu ${text.name} se ve bien, con detalles por cuidar`,
@@ -931,10 +933,10 @@ function videoReviewMarkup(r) {
         ? "La cámara no parece estar de lado, y en diagonal los ángulos quedan falseados."
         : "No se vieron bien las articulaciones o el disco en suficientes repeticiones.";
     main = `<section class="video-review"><h3>No se pudo revisar tu técnica</h3><p>${why} Las repeticiones y los tiempos sí se guardaron. Para la próxima, coloca la cámara de lado, a la altura de la cadera, con el cuerpo completo en cuadro.</p></section>`;
-  } else main = reviewSection(review, title[review.verdict], text);
+  } else main = reviewSection(review, title[review.verdict]);
   const noPlate =
     r.kind === "hinge" && !r.plateSeen
-      ? '<p class="info-box">No se encontró el disco de la barra. Las repeticiones pueden incluir el momento en que la levantas o la dejas, y no se midió su recorrido.</p>'
+      ? '<p class="info-box">No se encontró el disco. Las repeticiones pueden incluir levantar o dejar la barra; su recorrido no se midió.</p>'
       : "";
   const pickup = reviewPickup(r);
   const extra =
@@ -942,11 +944,15 @@ function videoReviewMarkup(r) {
       ? reviewSection(
           pickup,
           pickup.verdict === "ok" ? "Levantas bien la barra del suelo" : "Al levantar la barra del suelo",
-          REVIEW_TEXT.floor,
         )
       : "";
   // Primero lo que puede hacer daño: el arranque, si es donde está el problema.
-  return noPlate + (pickup?.verdict === "review" ? extra + main : main + extra);
+  // Los límites se dicen una vez; los del arranque ya incluyen los del rumano.
+  const limits =
+    review.verdict === "unknown" && !extra
+      ? ""
+      : `<p class="help-text">La nota es estimada: solo cuenta lo que se ve de lado y los ángulos pueden desviarse entre 5° y 15°. ${(extra ? REVIEW_TEXT.floor : text).limits}</p>`;
+  return noPlate + (pickup?.verdict === "review" ? extra + main : main + extra) + limits;
 }
 
 // El modelo 3D pesa 10 MB: se carga solo cuando se pide.
@@ -983,10 +989,10 @@ function videoResultsMarkup(r) {
   const register =
     session && session.exercises.length
       ? button(`Registrar serie de ${r.summary.repCount} reps`, "record-video-set", "check", "full spacer-top", `data-id="${r.id}"`)
-      : `<p class="help-text spacer-top">Para registrar esta serie como ejercicio, crea una sesión del día.</p>`;
+      : `<p class="help-text spacer-top">Crea una sesión del día para registrar esta serie.</p>`;
   const barSource = !r.method || r.kind === "bench" ? "" : r.kind === "squat" ? ", medido en los hombros" : r.plateSeen ? ", medido en el disco" : "";
   const reviewed = videoReviewMarkup(r);
-  return `<div class="video-results">${r.method ? "" : `<p class="info-box">Este análisis usa el método anterior, que no corregía la proporción del video. Sus grados y velocidades no son comparables con los nuevos.</p>`}${form3dMarkup(r)}${reviewed}<div class="video-stats"><div><strong>${r.summary.repCount}</strong><span>reps</span></div><div><strong>${fmt(r.summary.avgRomDeg)}°</strong><span>ROM media</span></div><div><strong>${phaseLabel(r.summary.avgEccentricMs)}</strong><span>bajar</span></div><div><strong>${fmt(r.summary.avgConcentricMs / 1000, 1)} s</strong><span>subir</span></div><div><strong>${fmt(r.summary.tutMs / 1000)}</strong><span>s bajo tensión</span></div><div><strong>${r.summary.meanConcentricVel != null ? fmt(r.summary.meanConcentricVel, 1) : "—"}</strong><span>${r.velocityUnit === "cm" ? "cm/s al subir" : "u/s al subir"}</span></div></div>${videoReplay?.recordId === r.id ? videoStageMarkup() : ""}<div class="video-path-wrap">${videoBarPathSvg(r.barPath.points)}<p class="help-text">Recorrido de la carga durante la serie${barSource}${r.summary.barDriftPct != null ? ` · deriva horizontal ${fmt(r.summary.barDriftPct)}% del recorrido vertical` : ""}. Azul: inicio · naranja: fin.</p></div><table class="video-table"><thead><tr><th>#</th><th>ROM</th><th>Bajar</th><th>Subir</th><th>Pausa</th></tr></thead><tbody>${rows}</tbody></table>${r.summary.romConsistencyPct != null ? `<p class="help-text">Consistencia del ROM entre repeticiones: ${fmt(r.summary.romConsistencyPct)}%.</p>` : ""}${register}<p class="help-text">Visibilidad del cuerpo: ${fmt(r.quality.visibilityPct)}% · ${r.quality.framesTracked} de ${r.quality.framesAnalyzed} fotogramas con la pose detectada.</p><p class="help-text">Medidas estimadas desde la posición del cuerpo: orientan, pero no sustituyen la guía de un profesional.</p></div>`;
+  return `<div class="video-results">${r.method ? "" : `<p class="info-box">Análisis con el método anterior: sus grados y velocidades no son comparables con los nuevos.</p>`}${form3dMarkup(r)}${reviewed}<div class="video-stats"><div><strong>${r.summary.repCount}</strong><span>reps</span></div><div><strong>${fmt(r.summary.avgRomDeg)}°</strong><span>ROM media</span></div><div><strong>${phaseLabel(r.summary.avgEccentricMs)}</strong><span>bajar</span></div><div><strong>${fmt(r.summary.avgConcentricMs / 1000, 1)} s</strong><span>subir</span></div><div><strong>${fmt(r.summary.tutMs / 1000)}</strong><span>s bajo tensión</span></div><div><strong>${r.summary.meanConcentricVel != null ? fmt(r.summary.meanConcentricVel, 1) : "—"}</strong><span>${r.velocityUnit === "cm" ? "cm/s al subir" : "u/s al subir"}</span></div></div>${videoReplay?.recordId === r.id ? videoStageMarkup() : ""}<div class="video-path-wrap">${videoBarPathSvg(r.barPath.points)}<p class="help-text">Recorrido de la carga${barSource}${r.summary.barDriftPct != null ? ` · deriva horizontal ${fmt(r.summary.barDriftPct)}% del recorrido vertical` : ""}. Azul: inicio · naranja: fin.</p></div><table class="video-table"><thead><tr><th>#</th><th>ROM</th><th>Bajar</th><th>Subir</th><th>Pausa</th></tr></thead><tbody>${rows}</tbody></table>${r.summary.romConsistencyPct != null ? `<p class="help-text">Consistencia del ROM entre repeticiones: ${fmt(r.summary.romConsistencyPct)}%.</p>` : ""}${register}<p class="help-text">Visibilidad del cuerpo: ${fmt(r.quality.visibilityPct)}% · ${r.quality.framesTracked} de ${r.quality.framesAnalyzed} fotogramas con la pose detectada.</p><p class="help-text">Medidas estimadas: orientan, pero no sustituyen a un profesional.</p></div>`;
 }
 
 function openVideoResults(id) {
@@ -1064,7 +1070,7 @@ async function runVideoAnalysis(file, exerciseId, kind = "squat", clip = null) {
   openModal(
     "Analizando el video",
     "Los fotogramas se procesan en tu dispositivo.",
-    `<div class="video-processing"><div class="video-stage" id="video-stage"><canvas id="video-canvas"></canvas></div><div class="video-progress" role="progressbar" aria-label="Progreso del análisis"><i id="video-progress-bar"></i></div><p class="help-text">Mira cómo se dibuja el mapeo del cuerpo y el recorrido de la barra. Puede tardar hasta un minuto.</p>${button("Cancelar", "cancel-video", "x", "full")}</div>`,
+    `<div class="video-processing"><div class="video-stage" id="video-stage"><canvas id="video-canvas"></canvas></div><div class="video-progress" role="progressbar" aria-label="Progreso del análisis"><i id="video-progress-bar"></i></div><p class="help-text">Puede tardar hasta un minuto.</p>${button("Cancelar", "cancel-video", "x", "full")}</div>`,
     { dismissible: false },
   );
   modalCleanup = () => {
@@ -1095,7 +1101,7 @@ async function runVideoAnalysis(file, exerciseId, kind = "squat", clip = null) {
         seen
           ? "No se detectaron repeticiones completas, así que no se guardó el análisis."
           : "No se detectó un cuerpo en ningún fotograma, así que no se guardó el análisis.",
-        `${videoStageMarkup()}<p class="help-text">Visibilidad del cuerpo: ${fmt(analysis.quality.visibilityPct)}%. Revisa el mapeo: si el cuerpo se ve completo y de lado, el conteo mejora. Prueba cámara fija, una serie completa y ropa que no oculte las piernas.</p>${button("Elegir otro video", "new-video-analysis", "upload", "full spacer-top")}`,
+        `${videoStageMarkup()}<p class="help-text">Visibilidad del cuerpo: ${fmt(analysis.quality.visibilityPct)}%. Si el cuerpo se ve completo y de lado, el conteo mejora. Prueba cámara fija, una serie completa y ropa que no oculte las piernas.</p>${button("Elegir otro video", "new-video-analysis", "upload", "full spacer-top")}`,
       );
       if (videoReplay) {
         mountVideoStage(videoReplay.video, videoReplay.overlay);
@@ -1130,7 +1136,7 @@ async function runVideoAnalysis(file, exerciseId, kind = "squat", clip = null) {
         ? long
           ? "Recórtalo a una sola serie: con menos de 2 minutos basta."
           : "Prueba con un video MP4 o WebM guardado en el dispositivo."
-        : `Motivo técnico: ${err?.message || "desconocido"}. Revisa tu conexión la primera vez: el modelo se descarga desde la propia app.`;
+        : `Motivo técnico: ${err?.message || "desconocido"}. Revisa tu conexión la primera vez: el modelo se descarga.`;
     openModal(
       long ? "El video es muy largo" : "No se pudo analizar el video",
       motivo,
@@ -1159,7 +1165,7 @@ function videoSetModal(record) {
         (ex, i) =>
           `<option value="${i}" ${i === defaultIdx ? "selected" : ""}>${esc(ex.name)} · ${ex.sets.filter((st) => st.done).length} series hechas</option>`,
       )
-      .join("")}</select></div><div class="field wide"><label for="video-set-load">Carga · kg</label><input id="video-set-load" name="kg" type="number" inputmode="decimal" min="0" max="1000" step="0.5"><small>Puedes ajustarla después tocando Carga en la serie.</small></div></div><button type="submit" class="btn primary full">${icon("check")}Registrar serie</button></form>`,
+      .join("")}</select></div><div class="field wide"><label for="video-set-load">Carga · kg</label><input id="video-set-load" name="kg" type="number" inputmode="decimal" min="0" max="1000" step="0.5"><small>Puedes cambiarla después en la serie.</small></div></div><button type="submit" class="btn primary full">${icon("check")}Registrar serie</button></form>`,
   );
   const select = $("#video-set-exercise");
   const loadInput = $("#video-set-load");
@@ -1307,7 +1313,7 @@ function sessionEditor(s) {
   ${s.exercises.length ? button("Guardar como rutina", "save-session-routine", "book", "full spacer-top", `data-id="${s.id}"`) : ""}
   <div class="field spacer-top">
     <label for="session-notes">Notas de la sesión</label>
-    <textarea id="session-notes" data-session="${s.id}" placeholder="¿Cómo te fue hoy? Sueño, energía, molestias…" maxlength="2000">${esc(s.notes || "")}</textarea>
+    <textarea id="session-notes" data-session="${s.id}" placeholder="Sueño, energía, molestias…" maxlength="2000">${esc(s.notes || "")}</textarea>
   </div>
   <div class="workout-bottom">
     <div>
@@ -1389,7 +1395,7 @@ function renderSetPickerWheel() {
         <div class="picker-track" aria-hidden="true" style="height:${values.length * SET_PICKER_ROW_HEIGHT + 176}px">${setPickerOptionMarkup(picker, values, selectedIndex)}</div>
       </div>
     </div>
-    <p class="picker-hint">Desliza para elegir · el valor central queda seleccionado</p>`;
+    <p class="picker-hint">Desliza para elegir</p>`;
   const wheel = $(`[data-set-picker-wheel]`, content);
   wheel.scrollTop = selectedIndex * SET_PICKER_ROW_HEIGHT;
   const syncSelection = () => {
@@ -1464,6 +1470,8 @@ function commitSetPicker() {
   activeSetPicker = null;
   closeModal();
   save();
+  if (picker.field === "reps" && set.done)
+    document.querySelector(`[data-set-row="${picker.exerciseIndex}-${picker.setIndex}"]`)?.classList.add("just-saved");
 }
 function lastPerformance(id, current) {
   const item = exerciseCatalog().find((exercise) => exercise.id === id);
@@ -1487,7 +1495,7 @@ function recentExerciseUnit(id, date) {
   return "kg";
 }
 function muscleModelCard() {
-  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · pellizca para acercar · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a></p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><div class="muscle-scale" aria-label="Escala semanal: azul 0 series, rojo 12 o más"><span>0 series</span><span class="muscle-scale-bar" aria-hidden="true"></span><span>12 o más</span></div></article>`;
+  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a></p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><div class="muscle-scale" aria-label="Escala semanal: azul 0 series, rojo 12 o más"><span>0 series</span><span class="muscle-scale-bar" aria-hidden="true"></span><span>12 o más</span></div></article>`;
 }
 function muscleVolumeCard() {
   const stats = currentTrainingStats();
@@ -1498,7 +1506,7 @@ function muscleVolumeCard() {
   const names = [
     ...new Set([...muscleNames, ...Object.keys(stats.muscleBreakdown)]),
   ];
-  return `<article class="card muscle-volume"><div class="section-heading"><div><h2>Series por músculo</h2><p>${periodLabel()} · ${dateLabel(stats.start)} — ${dateLabel(stats.end)}</p></div>${icon("chart")}</div><div class="chart-legend"><span><i class="bullet"></i> Directas</span><span><i class="bullet" style="background:#bdd19f"></i> Indirectas</span></div><p class="muscle-detail-hint">Abre un grupo para ver el detalle de sus músculos.</p><table class="muscle-table"><caption class="sr-only">Series completadas por grupo en ${periodLabel().toLowerCase()}</caption><thead><tr><th>Grupo</th><th>Directas</th><th>Indirectas</th><th>Total</th></tr></thead><tbody>${names
+  return `<article class="card muscle-volume"><div class="section-heading"><div><h2>Series por músculo</h2></div>${icon("chart")}</div><div class="chart-legend"><span><i class="bullet"></i> Directas</span><span><i class="bullet" style="background:#bdd19f"></i> Indirectas</span></div><p class="muscle-detail-hint">Toca un grupo para ver sus músculos.</p><table class="muscle-table"><caption class="sr-only">Series completadas por grupo en ${periodLabel().toLowerCase()}</caption><thead><tr><th>Grupo</th><th>Directas</th><th>Indirectas</th><th>Total</th></tr></thead><tbody>${names
     .map((m, index) => {
       const row = stats.muscleBreakdown[m] || {
         direct: 0,
@@ -1524,20 +1532,20 @@ function muscleDetailMarkup(group, row) {
   const empty = { direct: 0, indirect: 0, total: 0, exercises: [] };
   const entries = regions.map(([id, name]) => [id, name, row.regions?.[id] || empty]);
   if (row.unspecified?.total) entries.push(["unspecified", "Sin especificar", row.unspecified]);
-  return `<div class="muscle-detail-panel"><table class="muscle-region-table"><caption>Detalle de ${esc(group)}</caption><thead><tr><th>Músculo / porción</th><th>Directas</th><th>Indirectas</th></tr></thead><tbody>${entries.map(([id, name, counts]) => `<tr data-region="${id}" class="${counts.total ? "has-volume" : ""}"><td>${counts.total ? `<details><summary>${esc(name)}</summary>${muscleContributions(counts)}</details>` : esc(name)}</td><td data-count="direct">${counts.direct}</td><td data-count="indirect">${counts.indirect}</td></tr>`).join("")}</tbody></table>${row.unspecified?.total ? `<p class="muscle-detail-note">Hay series sin detalle muscular. Puedes asignarlo desde el botón de músculos del ejercicio en su sesión.</p>` : ""}<p class="muscle-detail-note">Una serie puede participar en varias filas. La asignación del catálogo es orientativa y puedes editarla.</p>${row.total ? `<details class="muscle-group-exercises"><summary>Ejercicios del grupo</summary>${muscleContributions(row)}</details>` : ""}</div>`;
+  return `<div class="muscle-detail-panel"><table class="muscle-region-table"><caption>Detalle de ${esc(group)}</caption><thead><tr><th>Músculo / porción</th><th>Directas</th><th>Indirectas</th></tr></thead><tbody>${entries.map(([id, name, counts]) => `<tr data-region="${id}" class="${counts.total ? "has-volume" : ""}"><td>${counts.total ? `<details><summary>${esc(name)}</summary>${muscleContributions(counts)}</details>` : esc(name)}</td><td data-count="direct">${counts.direct}</td><td data-count="indirect">${counts.indirect}</td></tr>`).join("")}</tbody></table>${row.unspecified?.total ? `<p class="muscle-detail-note">Hay series sin detalle muscular. Asígnalo con el botón de músculos de la sesión.</p>` : ""}<p class="muscle-detail-note">Una serie puede contar en varias filas. La asignación es orientativa y editable.</p>${row.total ? `<details class="muscle-group-exercises"><summary>Ejercicios del grupo</summary>${muscleContributions(row)}</details>` : ""}</div>`;
 }
 function historyPage() {
   const sessions = state.sessions
     .filter((s) => s.date <= selectedDate)
     .sort((a, b) => b.date.localeCompare(a.date));
-  return `<article class="card"><div class="section-heading"><div><h2>Tu historial de entrenamiento</h2><p>Hasta el ${dateLabel(selectedDate)} · ${sessions.length} sesiones</p></div></div>${sessions.length ? sessions.map((s) => `<div class="history-row"><div class="food-emoji">${s.finished ? "🏋️" : "⏳"}</div><div><h4>${esc(s.name)} <span class="tag ${s.finished ? "green" : "orange"}">${s.finished ? "Completada" : "En curso"}</span></h4><p>${dateLabel(s.date)} · ${completedSets(s).length} series · ${fmt(sessionVolume(s))} kg · Sensación ${s.feeling}/5</p></div><div style="margin-left:auto;display:flex;gap:7px">${iconButton("copy", "repeat-session", "Repetir esta sesión hoy", `data-id="${s.id}"`)}${iconButton("arrow", "open-session", "Ver sesión", `data-id="${s.id}"`)}${iconButton("trash", "delete-session", "Eliminar sesión", `data-id="${s.id}"`)}</div></div>`).join("") : empty("Cada sesión tendrá su lugar.", "Tus entrenamientos aparecerán aquí cuando crees el primero.", "new-session", "Crear sesión", "dumbbell")}</article>`;
+  return `<article class="card"><div class="section-heading"><div><h2>Historial</h2><p>Hasta el ${dateLabel(selectedDate)} · ${sessions.length} sesiones</p></div></div>${sessions.length ? sessions.map((s) => `<div class="history-row"><div class="food-emoji">${s.finished ? "🏋️" : "⏳"}</div><div><h4>${esc(s.name)} <span class="tag ${s.finished ? "green" : "orange"}">${s.finished ? "Completada" : "En curso"}</span></h4><p>${dateLabel(s.date)} · ${completedSets(s).length} series · ${fmt(sessionVolume(s))} kg · Sensación ${s.feeling}/5</p></div><div style="margin-left:auto;display:flex;gap:7px">${iconButton("copy", "repeat-session", "Repetir esta sesión hoy", `data-id="${s.id}"`)}${iconButton("arrow", "open-session", "Ver sesión", `data-id="${s.id}"`)}${iconButton("trash", "delete-session", "Eliminar sesión", `data-id="${s.id}"`)}</div></div>`).join("") : empty("Aún no hay sesiones.", "", "new-session", "Crear sesión", "dumbbell")}</article>`;
 }
 function progressPage() {
   const w = weightStats(state.weights, selectedDate),
     weights = state.weights
       .filter((w) => w.date <= selectedDate)
       .sort((a, b) => a.date.localeCompare(b.date));
-  return `${heading("El cambio se ve con perspectiva.", "Mira tus tendencias. Celebra la constancia.", button("Registrar peso", "weight", "plus"), "MI PROGRESO")}<div class="tabs" role="tablist" aria-label="Estadísticas">${[
+  return `${heading("Progreso", "", button("Registrar peso", "weight", "plus"))}<div class="tabs" role="tablist" aria-label="Estadísticas">${[
     ["weight", "Peso corporal"],
     ["strength", "Fuerza y volumen"],
   ]
@@ -1573,7 +1581,7 @@ function progressPage() {
           )
           .join(
             "",
-          )}</div><div class="grid-2"><article class="card progress-card"><div class="section-heading"><div><h2>Tu evolución corporal</h2><p>Últimos 30 registros · toca un punto para ver el detalle.</p></div></div><div class="pattern-chips" role="tablist" aria-label="Elegir gráfica corporal">${[["weight", "Peso y grasa"], ["composition", "Grasa y magra"], ["waist", "Cintura"]].map(([id, label]) => `<button type="button" role="tab" class="${bodyChart === id ? "active" : ""}" data-action="body-chart" data-value="${id}" aria-selected="${bodyChart === id}">${label}</button>`).join("")}</div>${bodyChart === "waist" ? waistPlot(weights.slice(-30)) : bodyChart === "composition" ? compositionPlot(weights.slice(-30)) : weightPlot(weights.slice(-30))}${compositionEstimate(weights)}</article><article class="card"><div class="section-heading"><div><h2>Registro de peso</h2><p>Un registro por día. Puedes editarlo.</p></div>${button("Añadir", "weight", "plus", "small")}</div><div class="weight-log">${
+          )}</div><div class="grid-2"><article class="card progress-card"><div class="section-heading"><div><h2>Tu evolución corporal</h2><p>Últimos 30 registros · toca un punto.</p></div></div><div class="pattern-chips" role="tablist" aria-label="Elegir gráfica corporal">${[["weight", "Peso y grasa"], ["composition", "Grasa y magra"], ["waist", "Cintura"]].map(([id, label]) => `<button type="button" role="tab" class="${bodyChart === id ? "active" : ""}" data-action="body-chart" data-value="${id}" aria-selected="${bodyChart === id}">${label}</button>`).join("")}</div>${bodyChart === "waist" ? waistPlot(weights.slice(-30)) : bodyChart === "composition" ? compositionPlot(weights.slice(-30)) : weightPlot(weights.slice(-30))}${compositionEstimate(weights)}</article><article class="card"><div class="section-heading"><div><h2>Registro de peso</h2></div>${button("Añadir", "weight", "plus", "small")}</div><div class="weight-log">${
           weights.length
             ? weights
                 .slice()
@@ -1584,8 +1592,8 @@ function progressPage() {
                 )
                 .join("")
             : empty(
-                "Empieza por tu punto de partida.",
-                "Registra tu peso para ver cómo evoluciona.",
+                "Aún no hay pesos.",
+                "",
                 "weight",
                 "Registrar peso",
                 "scale",
@@ -1613,23 +1621,23 @@ function bodyPlot(rows, series, aria) {
   return `<div class="plot-wrap"><svg class="weight-plot" viewBox="0 0 520 220" role="img" aria-label="${aria}">${grid}${lines}</svg><div class="plot-tip" hidden></div></div><div class="plot-labels"><span>${dateLabel(rows[0].date)}</span><span>${dateLabel(rows.at(-1).date)}</span></div>`;
 }
 function weightPlot(weights) {
-  if (weights.length < 2) return empty("Tu tendencia necesita dos puntos.", "Registra tu peso en al menos dos días distintos.", "weight", "Registrar peso", "scale");
+  if (weights.length < 2) return empty("Tu tendencia necesita dos puntos.", "", "weight", "Registrar peso", "scale");
   const fat = weights.filter((w) => w.bodyFat && navyBodyFat(w.bodyFat) !== null);
-  return `<div class="chart-legend"><span style="color:#65894c">● Peso · kg (izquierda)</span>${fat.length ? '<span style="color:#537a9b">● Grasa estimada · % (derecha)</span>' : "<span>Agrega medidas para ver la grasa estimada.</span>"}</div>${bodyPlot(weights, [
+  return `<div class="chart-legend"><span style="color:#65894c">● Peso · kg (izquierda)</span>${fat.length ? '<span style="color:#537a9b">● Grasa estimada · % (derecha)</span>' : "<span>Agrega medidas para estimar tu grasa.</span>"}</div>${bodyPlot(weights, [
     { rows: weights, value: (w) => w.kg, color: "#65894c", unit: "kg", label: "Peso" },
     { rows: fat, value: (w) => navyBodyFat(w.bodyFat), color: "#537a9b", unit: "%", label: "Grasa estimada" },
   ], "Evolución de peso en kilogramos y grasa corporal estimada en porcentaje")}`;
 }
 function waistPlot(weights) {
   const rows = weights.filter((w) => w.bodyFat?.waist > 0);
-  if (rows.length < 2) return empty("La cintura necesita dos medidas.", "Al registrar tu peso, activa las medidas corporales en al menos dos días.", "weight", "Registrar medidas", "scale");
+  if (rows.length < 2) return empty("La cintura necesita dos medidas.", "Activa las medidas al registrar tu peso.", "weight", "Registrar medidas", "scale");
   return `<div class="chart-legend"><span style="color:#b07a3c">● Cintura · cm</span></div>${bodyPlot(rows, [
     { rows, value: (w) => w.bodyFat.waist, color: "#b07a3c", unit: "cm", label: "Cintura" },
   ], "Evolución de la circunferencia de cintura en centímetros")}`;
 }
 function compositionPlot(weights) {
   const rows = weights.filter((w) => w.bodyFat && navyBodyFat(w.bodyFat) !== null);
-  if (rows.length < 2) return empty("La composición necesita dos medidas.", "Al registrar tu peso, activa las medidas corporales en al menos dos días.", "weight", "Registrar medidas", "scale");
+  if (rows.length < 2) return empty("La composición necesita dos medidas.", "Activa las medidas al registrar tu peso.", "weight", "Registrar medidas", "scale");
   const fatKg = (w) => (w.kg * navyBodyFat(w.bodyFat)) / 100;
   return `<div class="chart-legend"><span style="color:#c0613f">● Masa grasa · kg (izquierda)</span><span style="color:#537a9b">● Masa magra · kg (derecha)</span></div>${bodyPlot(rows, [
     { rows, value: fatKg, color: "#c0613f", unit: "kg", label: "Masa grasa" },
@@ -1649,7 +1657,7 @@ function compositionEstimate(weights) {
     ["Masa magra", sign(b.kg - fatB - (a.kg - fatA), "kg")],
     ["Cintura", sign(b.bodyFat.waist - a.bodyFat.waist, "cm")],
   ];
-  return `<div class="composition"><h3>Cambio estimado · ${dateLabel(a.date)} → ${dateLabel(b.date)}</h3><div class="composition-grid">${cells.map(([l, v]) => `<div><small>${l}</small><strong>${v}</strong></div>`).join("")}</div><p class="source-note">Aproximado: la fórmula Navy tiene un margen de ±3 %. La masa magra incluye músculo, agua y glucógeno.</p></div>`;
+  return `<div class="composition"><h3>Cambio estimado · ${dateLabel(a.date)} → ${dateLabel(b.date)}</h3><div class="composition-grid">${cells.map(([l, v]) => `<div><small>${l}</small><strong>${v}</strong></div>`).join("")}</div><p class="source-note">Aproximado (fórmula Navy, ±3 %). La masa magra incluye músculo, agua y glucógeno.</p></div>`;
 }
 function exerciseProgressCard() {
   const list = exerciseCatalog().filter(
@@ -1663,14 +1671,14 @@ function exerciseProgressCard() {
       (e) =>
         `<option value="${e.id}" ${e.id === current ? "selected" : ""}>${esc(e.name)}</option>`,
     )
-    .join("")}</select></div><div id="exercise-progress" class="spacer-top">${current ? exerciseProgress(current) : empty("Sin ejercicios de este patrón.", "Crea o elige otro patrón para ver su progreso por ejercicio.")}</div></article>`;
+    .join("")}</select></div><div id="exercise-progress" class="spacer-top">${current ? exerciseProgress(current) : empty("Sin ejercicios de este patrón.", "Elige otro patrón.")}</div></article>`;
 }
 function exerciseVideoSummary(id) {
   const records = (state.videoAnalyses || []).filter((r) => r.exerciseId === id);
   if (!records.length) return "";
   const last = [...records].sort((a, b) => b.createdAt - a.createdAt)[0];
   const count = records.length;
-  return `<div class="info-box"><strong>Último análisis por video</strong> (${dateLabel(last.date, { day: "numeric", month: "short" })} · ${count} ${count === 1 ? "análisis registrado" : "análisis registrados"}): ${last.summary.repCount} reps · ROM media ${fmt(last.summary.avgRomDeg)}° · ${fmt(last.summary.avgEccentricMs / 1000, 1)} s bajar / ${fmt(last.summary.avgConcentricMs / 1000, 1)} s subir${velLabel(last)}. Son medidas estimadas.</div>`;
+  return `<div class="info-box"><strong>Último análisis por video</strong> (${dateLabel(last.date, { day: "numeric", month: "short" })} · ${count} análisis): ${last.summary.repCount} reps · ROM media ${fmt(last.summary.avgRomDeg)}° · ${fmt(last.summary.avgEccentricMs / 1000, 1)} s bajar / ${fmt(last.summary.avgConcentricMs / 1000, 1)} s subir${velLabel(last)}. Medidas estimadas.</div>`;
 }
 
 function exerciseProgress(id) {
@@ -1720,7 +1728,7 @@ function exerciseProgress(id) {
       return `<div class="history-row"><div><h4>${dateLabel(r.date)}${r.pr ? ' <span class="tag green">PR</span>' : ""}</h4>${source ? `<p>${source}</p>` : ""}<p>${total}</p></div><div class="e1rm-cell"><b>${r.best ? estimatedLoad(r.e1, unit) : "Sin estimación"}</b>${trendBadge(r.delta)}</div></div>`;
     })
     .reverse()
-    .join("")}</div><p class="source-note">El porcentaje compara cada sesión con la anterior que tenga estimación. Para el 1RM, RIR 0 usa todas las repeticiones registradas, RIR positivo suma las que te quedaban y RIR vacío descarta la última. Epley admite hasta 12 repeticiones después del ajuste.</p>`;
+    .join("")}</div><p class="source-note">El porcentaje compara con la sesión anterior que tenga estimación. El 1RM suma las repeticiones que te quedaban (RIR); si está vacío, descarta la última. Epley admite hasta 12 repeticiones.</p>`;
 }
 const PATTERN_CHIPS = [
   ["push", "Empuje"],
@@ -1796,7 +1804,7 @@ function patternExplorer() {
   const methodNote = `<p class="source-note">${
     progressPattern === "cardio"
       ? 'Referencia de la OMS (2020) para adultos: 150–300 min semanales de actividad moderada. Las kcal activas se estiman con el Compendio de Actividades Físicas 2024. Las semanas sin registros no cuentan como cero. <a href="https://www.who.int/publications/i/item/9789240015128" target="_blank" rel="noopener">Directrices de la OMS</a> · <a href="https://pacompendium.com/" target="_blank" rel="noopener">Compendio 2024</a>.'
-      : 'Las series efectivas son las hechas con RIR ≤ 3. Para ese conteo, un RIR vacío cuenta como 0. Para el 1RM estimado, un RIR vacío descarta la última repetición. Epley admite hasta 12 repeticiones después del ajuste. Las semanas sin registros no cuentan como cero. <a href="https://pubmed.ncbi.nlm.nih.gov/28755134/" target="_blank" rel="noopener">Dosis semanal de series (Schoenfeld et al., 2017)</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/" target="_blank" rel="noopener">Repeticiones y %1RM (Nuzzo et al., 2023)</a>.'
+      : 'Series efectivas: RIR ≤ 3; un RIR vacío cuenta como 0. En el 1RM, un RIR vacío descarta la última repetición. Epley admite hasta 12 repeticiones. Las semanas sin registros no cuentan como cero. <a href="https://pubmed.ncbi.nlm.nih.gov/28755134/" target="_blank" rel="noopener">Dosis semanal de series (Schoenfeld et al., 2017)</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/" target="_blank" rel="noopener">Repeticiones y %1RM (Nuzzo et al., 2023)</a>.'
   }</p>`;
   if (progressPattern === "cardio") {
     const perWeek = data.summary.minutes.last4 / 4;
@@ -1817,7 +1825,7 @@ function patternExplorer() {
         .join("")}</div>${patternChart(data.weeks, "volume", "kg", 0)}`
     : empty(
         "Sin series de este patrón todavía.",
-        "Registra una sesión con ejercicios de este patrón y aquí verás tu volumen, tus series efectivas y tu mejor e1RM.",
+        "Registra una sesión con ejercicios de este patrón.",
         "new-session",
         "Crear sesión",
         "dumbbell",
@@ -1879,7 +1887,6 @@ function goalsForm() {
 }
 function onboardingForm() {
   return `<form id="onboarding-form">
-    <div class="info-box">Estos datos permiten personalizar tu diario y las estimaciones opcionales de cardio y medidas corporales.</div>
     <div class="form-grid">
       <div class="field"><label for="profile-age">Edad · años</label><input id="profile-age" name="age" type="number" inputmode="numeric" min="18" max="100" required placeholder="Ej. 28"></div>
       <div class="field"><label for="profile-sex">Sexo para la estimación corporal</label><select id="profile-sex" name="sex" required><option value="" disabled selected>Seleccionar</option><option value="female">Mujer</option><option value="male">Hombre</option></select></div>
@@ -1890,7 +1897,7 @@ function onboardingForm() {
       <div class="field"><label for="profile-goal-weight">Peso objetivo · kg (opcional)</label><input id="profile-goal-weight" name="goalWeight" type="number" inputmode="decimal" min="1" max="500" step="0.1" placeholder="Por defecto, tu peso actual"></div>
     </div>
     <div class="settings-actions"><button type="submit" class="btn primary">${icon("check")}Crear mi diario</button></div>
-    <p class="help-text spacer-top">Tus registros comienzan vacíos. Las estimaciones de cardio no aplican durante embarazo o lactancia.</p>
+    <p class="help-text spacer-top">Las estimaciones de cardio no aplican durante embarazo o lactancia.</p>
   </form>`;
 }
 function initialGoals(profile) {
@@ -1901,7 +1908,7 @@ function goalBalance(g) {
   return `<strong>${delta < 0 ? "Déficit" : delta > 0 ? "Superávit" : "Mantenimiento"}: ${fmt(Math.abs(delta))} kcal/día</strong>`;
 }
 function goalsPage() {
-  return `${heading("Un plan que se adapta a ti.", "Define tus metas y ajústalas cuando lo necesites.", "", "MIS OBJETIVOS")}<article class="card settings-panel">${goalsForm()}</article><article class="card settings-panel spacer-top"><div class="section-heading"><div><h2>Tus datos, contigo</h2><p>Se guardan en este navegador. Exporta una copia para moverlos a otro dispositivo.</p></div>${icon("lock")}</div><div class="settings-actions">${button("Exportar copia", "export", "download", "")}${button("Importar copia", "import", "upload", "")}${!state.demo ? button("Explorar demo", "load-demo", "spark", "") : ""}</div><p class="source-note">La copia incluye tus objetivos y todos los registros. Importar sustituye los datos actuales después de mostrarte el resumen.</p><input id="import-file" type="file" accept="application/json,.json" class="hide"></article><article class="card settings-panel spacer-top"><div class="section-heading"><div><h2>Consulta tus datos con una IA</h2><p>Un texto con tus registros y un preset de instrucciones, listo para pegar en ChatGPT, Claude o Gemini.</p></div>${icon("spark")}</div><div class="settings-actions">${button("Generar texto para una IA", "llm-export", "spark", "")}</div><p class="source-note">Los datos salen del dispositivo solo al pegarlos en el chat que elijas. No se envía nada automáticamente.</p></article>`;
+  return `${heading("Objetivos", "")}<article class="card settings-panel">${goalsForm()}</article><article class="card settings-panel spacer-top"><div class="section-heading"><div><h2>Tus datos</h2><p>Se guardan en este navegador. Exporta una copia para moverlos a otro dispositivo.</p></div>${icon("lock")}</div><div class="settings-actions">${button("Exportar copia", "export", "download", "")}${button("Importar copia", "import", "upload", "")}${!state.demo ? button("Explorar demo", "load-demo", "spark", "") : ""}</div><p class="source-note">La copia incluye todos tus registros. Importar sustituye los datos actuales después de mostrarte el resumen.</p><input id="import-file" type="file" accept="application/json,.json" class="hide"></article><article class="card settings-panel spacer-top"><div class="section-heading"><div><h2>Consulta tus datos con una IA</h2></div>${icon("spark")}</div><div class="settings-actions">${button("Generar texto para una IA", "llm-export", "spark", "")}</div><p class="source-note">Los datos salen del dispositivo solo al pegarlos en el chat que elijas. No se envía nada automáticamente.</p></article>`;
 }
 function bindPage() {
   const modelContainer = $("#muscle-model");
@@ -1986,8 +1993,11 @@ function openModal(title, subtitle, body, { dismissible = true } = {}) {
   modalCleanup();
   modalCleanup = () => {};
   const modal = $("#modal");
+  cancelDismiss(modal);
+  const height = modal.open ? modal.getBoundingClientRect().height : 0;
   modal.innerHTML = `<div class="modal-header"><div><h2 id="modal-title">${title}</h2>${subtitle ? `<p>${subtitle}</p>` : ""}</div>${dismissible ? iconButton("x", "close", "Cerrar ventana") : ""}</div>${body}`;
-  if (!modal.open) modal.showModal();
+  if (modal.open) morphDialog(modal, height);
+  else modal.showModal();
   return modal;
 }
 function closeModal() {
@@ -1995,8 +2005,8 @@ function closeModal() {
   modalCleanup = () => {};
   if (activeSetPicker?.settleTimer) clearTimeout(activeSetPicker.settleTimer);
   activeSetPicker = null;
-  $("#modal").close();
-  $("#modal").innerHTML = "";
+  const modal = $("#modal");
+  dismissDialog(modal, () => { modal.innerHTML = ""; });
 }
 function showFoodPicker(meal = "Desayuno") {
   openModal(
@@ -2164,8 +2174,8 @@ function weightModal(date = selectedDate) {
   const profile = state.profile || {};
   const initialUnit = state.weightUnit === "lb" ? "lb" : "kg";
   const initialWeight = prior ? (initialUnit === "lb" ? Math.round(kgToLb(prior.kg) * 100) / 100 : prior.kg) : "";
-  openModal(prior ? "Actualizar peso" : "Un nuevo punto en tu camino.", "Las tendencias cuentan más que un solo día.",
-    `<form id="weight-form"><div class="form-grid"><div class="field wide"><label for="weight-date">Fecha</label><input id="weight-date" name="date" type="date" max="${today()}" required value="${date}"></div><div class="field"><label for="weight-value">Peso</label><input id="weight-value" name="weight" type="number" inputmode="decimal" min="1" max="500" step="any" required value="${initialWeight}" autofocus></div><div class="field"><label for="weight-unit">Unidad · kg o lb</label><select id="weight-unit"><option value="kg" ${initialUnit === "kg" ? "selected" : ""}>kg</option><option value="lb" ${initialUnit === "lb" ? "selected" : ""}>lb</option></select></div></div><p class="source-note">Un registro por día; si ya existe, se actualiza.</p><p><label><input type="checkbox" id="fat-enabled" ${bf ? "checked" : ""}> Estimar grasa corporal con cinta métrica</label></p><div id="fat-fields" ${bf ? "" : "hidden"}><div class="form-grid"><div class="field"><label for="fat-sex">Ecuación</label><select id="fat-sex"><option value="male" ${(bf?.sex || profile.sex) === "male" ? "selected" : ""}>Hombre</option><option value="female" ${(bf?.sex || profile.sex) === "female" ? "selected" : ""}>Mujer</option></select></div><div class="field"><label for="fat-height">Estatura · cm</label><input id="fat-height" type="number" inputmode="decimal" min="120" max="230" step="any" value="${bf?.height ?? profile.height ?? ""}"></div><div class="field"><label for="fat-neck">Cuello · cm</label><input id="fat-neck" type="number" inputmode="decimal" min="1" max="300" step="any" value="${bf?.neck ?? ""}"></div><div class="field"><label for="fat-waist">Cintura · cm</label><input id="fat-waist" type="number" inputmode="decimal" min="1" max="300" step="any" value="${bf?.waist ?? ""}"></div><div class="field" id="fat-hip-field"><label for="fat-hip">Cadera · cm</label><input id="fat-hip" type="number" inputmode="decimal" min="1" max="300" step="any" value="${bf?.hip ?? ""}"></div></div><p class="help-text">Mide el cuello debajo de la nuez. Para hombre, mide el abdomen a la altura del ombligo; para mujer, la cintura más estrecha y la cadera en su parte más ancha. Mantén la cinta horizontal y sin apretar.</p><p class="source-note">Método Navy: estimación orientativa, sensible a cómo tomas las medidas; no es una medición clínica. <a href="https://www.mynavyhr.navy.mil/Portals/55/Support/Culture%20Resilience/Physical/Guide%204%20-%20Body%20Composition%20Assessment.pdf?ver=E7NbYxxBqU4PkbWxQqnglQ%3D%3D" target="_blank" rel="noopener">Guía de medición Navy</a>.</p><p id="fat-preview" aria-live="polite"></p></div><div class="modal-footer"><button type="button" class="btn" data-action="close">Cancelar</button><button type="submit" class="btn primary">${icon("check")}Guardar registro</button></div></form>`);
+  openModal(prior ? "Actualizar peso" : "Registrar peso", "",
+    `<form id="weight-form"><div class="form-grid"><div class="field wide"><label for="weight-date">Fecha</label><input id="weight-date" name="date" type="date" max="${today()}" required value="${date}"></div><div class="field"><label for="weight-value">Peso</label><input id="weight-value" name="weight" type="number" inputmode="decimal" min="1" max="500" step="any" required value="${initialWeight}" autofocus></div><div class="field"><label for="weight-unit">Unidad</label><select id="weight-unit"><option value="kg" ${initialUnit === "kg" ? "selected" : ""}>kg</option><option value="lb" ${initialUnit === "lb" ? "selected" : ""}>lb</option></select></div></div><p class="source-note">Un registro por día; si ya existe, se actualiza.</p><p><label><input type="checkbox" id="fat-enabled" ${bf ? "checked" : ""}> Estimar grasa corporal con cinta métrica</label></p><div id="fat-fields" ${bf ? "" : "hidden"}><div class="form-grid"><div class="field"><label for="fat-sex">Ecuación</label><select id="fat-sex"><option value="male" ${(bf?.sex || profile.sex) === "male" ? "selected" : ""}>Hombre</option><option value="female" ${(bf?.sex || profile.sex) === "female" ? "selected" : ""}>Mujer</option></select></div><div class="field"><label for="fat-height">Estatura · cm</label><input id="fat-height" type="number" inputmode="decimal" min="120" max="230" step="any" value="${bf?.height ?? profile.height ?? ""}"></div><div class="field"><label for="fat-neck">Cuello · cm</label><input id="fat-neck" type="number" inputmode="decimal" min="1" max="300" step="any" value="${bf?.neck ?? ""}"></div><div class="field"><label for="fat-waist">Cintura · cm</label><input id="fat-waist" type="number" inputmode="decimal" min="1" max="300" step="any" value="${bf?.waist ?? ""}"></div><div class="field" id="fat-hip-field"><label for="fat-hip">Cadera · cm</label><input id="fat-hip" type="number" inputmode="decimal" min="1" max="300" step="any" value="${bf?.hip ?? ""}"></div></div><p class="help-text">Mide el cuello bajo la nuez. Hombre: el abdomen a la altura del ombligo. Mujer: la cintura más estrecha y la cadera en su parte más ancha. Cinta horizontal, sin apretar.</p><p class="source-note">Método Navy: estimación orientativa, sensible a cómo tomas las medidas; no es una medición clínica. <a href="https://www.mynavyhr.navy.mil/Portals/55/Support/Culture%20Resilience/Physical/Guide%204%20-%20Body%20Composition%20Assessment.pdf?ver=E7NbYxxBqU4PkbWxQqnglQ%3D%3D" target="_blank" rel="noopener">Guía de medición Navy</a>.</p><p id="fat-preview" aria-live="polite"></p></div><div class="modal-footer"><button type="button" class="btn" data-action="close">Cancelar</button><button type="submit" class="btn primary">${icon("check")}Guardar registro</button></div></form>`);
   const enabled = $("#fat-enabled"), fields = $("#fat-fields"), sex = $("#fat-sex"), hip = $("#fat-hip"), unit = $("#weight-unit"), value = $("#weight-value");
   let previousUnit = initialUnit, weightEdited = false;
   const updateWeightLimits = () => { value.min = unit.value === "kg" ? 1 : Math.floor(kgToLb(1) * 100) / 100; value.max = unit.value === "kg" ? 500 : Math.ceil(kgToLb(500) * 100) / 100; };
@@ -2194,7 +2204,7 @@ function weightModal(date = selectedDate) {
 function newSessionModal() {
   openModal(
     "Tu próxima sesión.",
-    "Elige una base o empieza con tus propios ejercicios.",
+    "",
     `<div class="field"><label for="session-name">Nombre de la sesión</label><input id="session-name" maxlength="100" value="Mi entrenamiento" placeholder="Ej. Torso A"></div><div class="spacer-top">${routineCatalog()
       .map(
         (r, i) =>
@@ -2222,7 +2232,7 @@ function startSession(routine = null) {
   view = "training";
   tab = "session";
   closeModal();
-  save("Sesión creada. Tú marcas el ritmo.");
+  save("Sesión creada.");
   if (routine)
     $(".workout-header")?.scrollIntoView({
       block: "start",
@@ -2262,10 +2272,10 @@ function routineExercises(r) {
   return routinePlan(r.exercises);
 }
 function routinesPage() {
-  return `<div class="section-heading"><div><h2>Tus rutinas</h2><p>Elige ejercicios por patrón de movimiento y guarda tu propia combinación.</p></div>${button("Crear rutina", "create-routine", "plus")}</div><div class="grid-2">${routineCatalog()
+  return `<div class="section-heading"><div><h2>Tus rutinas</h2></div>${button("Crear rutina", "create-routine", "plus")}</div><div class="grid-2">${routineCatalog()
     .map(
       (r, i) =>
-        `<article class="card" data-routine-card="${esc(r.id || "template-" + i)}"><div class="card-title"><h2>${esc(r.name)}</h2><span class="tag">${r.id ? "Mi rutina" : "Plantilla"}</span></div><p class="help-text">${esc(r.note || "Lista para tu próxima sesión.")}</p><div class="spacer-top">${routineExercises(
+        `<article class="card" data-routine-card="${esc(r.id || "template-" + i)}"><div class="card-title"><h2>${esc(r.name)}</h2><span class="tag">${r.id ? "Mi rutina" : "Plantilla"}</span></div><p class="help-text">${esc(r.note || "Lista para usar.")}</p><div class="spacer-top">${routineExercises(
           r,
         )
           .map(
@@ -2328,7 +2338,7 @@ function bindExerciseBrowser(onSelect, selectedIds = () => []) {
         .join("") ||
       empty(
         "No encontramos ese ejercicio.",
-        "Prueba otro patrón, músculo o nombre.",
+        "Prueba con otra búsqueda.",
       );
   };
   $("#exercise-search").addEventListener("input", draw);
@@ -2356,7 +2366,7 @@ function bindExerciseBrowser(onSelect, selectedIds = () => []) {
 function exerciseModal(sessionId) {
   openModal(
     "Añade tu próximo ejercicio.",
-    "Explora por patrón de movimiento o busca en la biblioteca.",
+    "",
     `${exerciseBrowserMarkup()}<div class="modal-footer">${button("Crear ejercicio", "custom-exercise", "plus", "small", `data-id="${sessionId}"`)}</div>`,
   );
   bindExerciseBrowser((ex) => {
@@ -2376,8 +2386,8 @@ function routineModal(routine = null, session = null) {
       : [];
   openModal(
     routine?.id ? "Editar rutina" : "Crear tu rutina",
-    "Combina patrones y ordena los ejercicios a tu manera.",
-    `<div class="routine-builder"><div class="field"><label for="routine-name">Nombre de la rutina</label><input id="routine-name" maxlength="100" required placeholder="Ej. Empuje A" value="${esc(routine?.name || session?.name || "")}"></div><div class="tabs routine-builder-tabs" role="tablist" aria-label="Editor de rutina"><button type="button" class="tab ${draft.length ? "" : "active"}" role="tab" aria-selected="${!draft.length}" data-routine-panel="browse">Explorar ejercicios</button><button type="button" class="tab ${draft.length ? "active" : ""}" role="tab" aria-selected="${!!draft.length}" data-routine-panel="selection" id="routine-selection-tab">Mi selección (${draft.length})</button></div><div class="routine-builder-panel" data-routine-pane="browse" ${draft.length ? "hidden" : ""}>${exerciseBrowserMarkup()}</div><div class="routine-builder-panel" data-routine-pane="selection" ${draft.length ? "" : "hidden"}><div id="routine-draft" class="routine-draft"></div><p class="help-text">Ajusta el orden y las series; los objetivos de reps y RIR son opcionales. En la sesión podrás editar cada serie.</p></div><p id="routine-message" class="routine-message" role="status" aria-live="polite" hidden></p><div class="modal-footer"><button type="button" class="btn" data-action="close">Cancelar</button><button type="button" class="btn primary" id="save-routine">${icon("check")}Guardar rutina</button></div></div>`,
+    "",
+    `<div class="routine-builder"><div class="field"><label for="routine-name">Nombre de la rutina</label><input id="routine-name" maxlength="100" required placeholder="Ej. Empuje A" value="${esc(routine?.name || session?.name || "")}"></div><div class="tabs routine-builder-tabs" role="tablist" aria-label="Editor de rutina"><button type="button" class="tab ${draft.length ? "" : "active"}" role="tab" aria-selected="${!draft.length}" data-routine-panel="browse">Explorar ejercicios</button><button type="button" class="tab ${draft.length ? "active" : ""}" role="tab" aria-selected="${!!draft.length}" data-routine-panel="selection" id="routine-selection-tab">Mi selección (${draft.length})</button></div><div class="routine-builder-panel" data-routine-pane="browse" ${draft.length ? "hidden" : ""}>${exerciseBrowserMarkup()}</div><div class="routine-builder-panel" data-routine-pane="selection" ${draft.length ? "" : "hidden"}><div id="routine-draft" class="routine-draft"></div><p class="help-text">Ajusta el orden y las series; reps y RIR son opcionales.</p></div><p id="routine-message" class="routine-message" role="status" aria-live="polite" hidden></p><div class="modal-footer"><button type="button" class="btn" data-action="close">Cancelar</button><button type="button" class="btn primary" id="save-routine">${icon("check")}Guardar rutina</button></div></div>`,
   );
   document.querySelectorAll("[data-routine-panel]").forEach((button) =>
     button.addEventListener("click", () => {
@@ -2418,7 +2428,7 @@ function routineModal(routine = null, session = null) {
                 )}</div></div><div class="routine-order"><button type="button" class="icon-btn" data-routine-step="up" data-index="${i}" aria-label="Subir ${esc(ex.name)}" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="icon-btn" data-routine-step="down" data-index="${i}" aria-label="Bajar ${esc(ex.name)}" ${i === draft.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="icon-btn" data-routine-step="remove" data-index="${i}" aria-label="Quitar ${esc(ex.name)}">${icon("x")}</button></div></div>`,
           )
           .join("")
-      : '<p class="help-text routine-empty">Añade ejercicios de la biblioteca. Se guardarán aquí en el orden que elijas.</p>';
+      : '<p class="help-text routine-empty">Añade ejercicios de la biblioteca.</p>';
   };
   const refreshBrowser = bindExerciseBrowser(
     (ex) => {
@@ -2487,7 +2497,7 @@ function routineModal(routine = null, session = null) {
     closeModal();
     view = "training";
     tab = "routines";
-    save("Rutina guardada. Puedes usarla en tu próxima sesión.");
+    save("Rutina guardada.");
     document
       .querySelector(`[data-routine-card="${saved.id}"]`)
       ?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -2497,7 +2507,7 @@ function routineModal(routine = null, session = null) {
 function customExerciseModal(sessionId) {
   openModal(
     "Crea tu ejercicio.",
-    "Se añadirá a esta sesión y podrás repetirlo copiando la sesión.",
+    "Se añadirá a esta sesión.",
     `<form id="custom-exercise-form"><div class="form-grid"><div class="field wide"><label for="exercise-name">Nombre</label><input id="exercise-name" name="name" maxlength="100" required placeholder="Ej. Remo en máquina" autofocus></div><div class="field wide"><label for="exercise-muscle">Grupo muscular principal</label><select id="exercise-muscle" name="muscle">${muscleNames.map((m) => `<option>${m}</option>`).join("")}</select></div><div class="field wide"><label for="exercise-movement">Patrón de movimiento</label><select id="exercise-movement" name="movement"><option value="">Según el músculo principal</option>${movementGroups.map((g) => `<option value="${g.id}">${g.name}</option>`).join("")}</select></div><fieldset class="field wide secondary-muscles"><legend>Músculos secundarios · opcional</legend><div class="muscle-checkboxes">${muscleNames.map((m) => `<label><input type="checkbox" name="secondary" value="${m}"> ${m}</label>`).join("")}</div></fieldset></div><div class="modal-footer"><button type="button" class="btn" data-action="close">Cancelar</button><button class="btn primary" type="submit">Añadir ejercicio</button></div></form>`,
   );
   $("#custom-exercise-form").addEventListener("submit", (e) => {
@@ -2523,7 +2533,7 @@ function customExerciseModal(sessionId) {
   });
 }
 function regionEditorMarkup(regions, roles) {
-  return `<details class="muscle-region-editor"><summary>Detalle por músculo / porción</summary><p class="help-text">Ajusta qué músculos participan dentro de cada grupo seleccionado. Si no asignas ninguno, sus series quedarán sin especificar.</p>${muscleNames.map((group) => {
+  return `<details class="muscle-region-editor"><summary>Detalle por músculo / porción</summary><p class="help-text">Ajusta qué músculos participan en cada grupo. Si no asignas ninguno, sus series quedarán sin especificar.</p>${muscleNames.map((group) => {
     const active = roles.primary.includes(group) || roles.secondary.includes(group);
     const counts = regions[group] || { direct: [], indirect: [] };
     return `<details class="region-editor-group" data-region-editor="${group}" ${active ? "" : "hidden"}><summary>${group}</summary>${muscleRegions[group].map(([id, name]) => {
@@ -2541,7 +2551,7 @@ function editExerciseMuscles(sessionId, index) {
   openModal(
     "Músculos de este ejercicio",
     esc(exercise.name),
-    `<form id="exercise-muscles-form"><p class="help-text">Ajusta la participación en esta sesión. Cada músculo puede recibir una serie directa, una indirecta o ninguna por cada serie completada.</p><table class="roles-table"><thead><tr><th>Músculo</th><th>Directo</th><th>Indirecto</th><th>No cuenta</th></tr></thead><tbody>${muscleNames
+    `<form id="exercise-muscles-form"><p class="help-text">Cada músculo puede recibir una serie directa, una indirecta o ninguna por cada serie completada.</p><table class="roles-table"><thead><tr><th>Músculo</th><th>Directo</th><th>Indirecto</th><th>No cuenta</th></tr></thead><tbody>${muscleNames
       .map(
         (m, i) =>
           `<tr><th scope="row">${m}</th>${[
@@ -2557,7 +2567,7 @@ function editExerciseMuscles(sessionId, index) {
       )
       .join(
         "",
-      )}</tbody></table>${regionEditorMarkup(regions, roles)}<p class="source-note">Selecciona al menos un músculo directo. Los cambios se aplican a todas las series de este ejercicio en esta sesión y actualizan el resumen del periodo.</p><div class="modal-footer"><button class="btn" type="button" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar músculos</button></div></form>`,
+      )}</tbody></table>${regionEditorMarkup(regions, roles)}<p class="source-note">Selecciona al menos un músculo directo. Los cambios afectan a todas sus series en esta sesión.</p><div class="modal-footer"><button class="btn" type="button" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar músculos</button></div></form>`,
   );
   $("#exercise-muscles-form").addEventListener("change", (event) => {
     if (event.target.name.startsWith("region-")) {
@@ -2646,7 +2656,7 @@ function llmText(days) {
 function llmModal() {
   openModal(
     "Consultar mis datos con una IA",
-    "Un solo texto con instrucciones y tus registros, listo para pegar en ChatGPT, Claude o Gemini.",
+    "",
     `<div class="field wide"><label for="llm-period">Periodo incluido</label><select id="llm-period"><option value="30">Últimos 30 días</option><option value="90" selected>Últimos 90 días</option><option value="">Todo el historial</option></select></div><textarea id="llm-text" class="llm-text" readonly spellcheck="false"></textarea><div class="settings-actions">${button("Copiar texto", "llm-copy", "copy", "")}${button("Descargar .txt", "llm-download", "download", "")}</div><p class="help-text">El texto sale de este dispositivo solo cuando lo pegas o lo envías al chat que elijas: revisa la política de privacidad de ese servicio.</p>`,
   );
   const fill = () => {
@@ -2766,8 +2776,10 @@ document.addEventListener("click", (e) => {
   }
   const nav = e.target.closest("[data-nav]");
   if (nav) {
+    const changed = view !== nav.dataset.nav;
     view = nav.dataset.nav;
     render();
+    if (changed) enterPage($("#page"));
     window.scrollTo({ top: 0, behavior: "instant" });
     return;
   }
@@ -2777,14 +2789,19 @@ document.addEventListener("click", (e) => {
       selectedDate = today();
       currentSessionId = null;
     }
+    const order = ["session", "volume", "routines", "history"];
+    const step = order.indexOf(tt.dataset.trainingTab) - order.indexOf(tab);
     tab = tt.dataset.trainingTab;
     render();
+    if (step) enterPage($("#page"), step > 0 ? "right" : "left");
     return;
   }
   const pt = e.target.closest("[data-progress-tab]");
   if (pt) {
+    const changed = progressTab !== pt.dataset.progressTab;
     progressTab = pt.dataset.progressTab;
     render();
+    if (changed) enterPage($("#page"), progressTab === "strength" ? "right" : "left");
     return;
   }
   const filter = e.target.closest("[data-food-filter]");
@@ -2858,7 +2875,7 @@ document.addEventListener("click", (e) => {
       const record = (state.videoAnalyses || []).find((r) => r.id === d.id);
       const openSession = state.sessions.find((s) => s.date === selectedDate && !s.finished);
       if (record && openSession && openSession.exercises.length) videoSetModal(record);
-      else toast("Crea una sesión del día para registrar la serie.");
+      else toast("Crea primero una sesión del día.");
       break;
     }
     case "stop-rest-timer":
@@ -2889,7 +2906,7 @@ document.addEventListener("click", (e) => {
       onboardingActive = true;
       openModal(
         "Tu diario empieza aquí",
-        "Completa los datos básicos para comenzar.",
+        "Para personalizar tus estimaciones.",
         goalsForm(true),
         { dismissible: false },
       );
@@ -3105,13 +3122,13 @@ document.addEventListener("click", (e) => {
     case "finish-session": {
       const s = state.sessions.find((s) => s.id === d.id);
       if (!s.finished && !completedSets(s).length) {
-        toast("Marca al menos una serie como realizada para finalizar.");
+        toast("Marca al menos una serie para finalizar.");
         break;
       }
       s.finished = !s.finished;
       save(
         s.finished
-          ? "Sesión completada. Cada serie cuenta."
+          ? "Sesión completada."
           : "Sesión reabierta.",
       );
       break;
@@ -3143,7 +3160,7 @@ document.addEventListener("click", (e) => {
       currentSessionId = copied.id;
       selectedDate = today();
       tab = "session";
-      save("Sesión repetida para hoy. Las series están pendientes.");
+      save("Sesión repetida para hoy.");
       break;
     }
     case "export":
@@ -3156,7 +3173,7 @@ document.addEventListener("click", (e) => {
       const llm = $("#llm-text")?.value;
       if (!llm) break;
       navigator.clipboard?.writeText(llm).then(
-        () => toast("Texto copiado. Pégalo en tu chat de IA."),
+        () => toast("Texto copiado. Pégalo en tu chat."),
         () => {
           $("#llm-text").select();
           document.execCommand("copy");
@@ -3212,9 +3229,13 @@ $("#modal").addEventListener("cancel", (e) => {
     e.preventDefault();
     return;
   }
-  modalCleanup();
-  if (activeSetPicker?.settleTimer) clearTimeout(activeSetPicker.settleTimer);
-  activeSetPicker = null;
+  e.preventDefault();
+  closeModal();
+});
+// Algunos navegadores cierran sin pasar por "cancel" (gesto atrás del celular).
+$("#modal").addEventListener("close", () => {
+  const modal = $("#modal");
+  if (!modal.open && !isDismissing(modal) && modal.innerHTML) closeModal();
 });
 async function init() {
   try {
@@ -3255,8 +3276,8 @@ async function init() {
       persist();
       toast(
         closedSessions === 1
-          ? "El día cambió: cerramos la sesión que quedó abierta. Puedes reabrirla cuando quieras."
-          : `El día cambió: cerramos ${closedSessions} sesiones que quedaron abiertas. Puedes reabrirlas cuando quieras.`,
+          ? "El día cambió: cerramos la sesión abierta. Puedes reabrirla."
+          : `El día cambió: cerramos ${closedSessions} sesiones abiertas. Puedes reabrirlas.`,
       );
     }
     render();
@@ -3264,7 +3285,7 @@ async function init() {
       onboardingActive = true;
       openModal(
         "Tu diario empieza aquí",
-        "Completa los datos básicos para comenzar.",
+        "Para personalizar tus estimaciones.",
         onboardingForm(),
         { dismissible: false },
       );
