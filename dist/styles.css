@@ -3660,6 +3660,106 @@ dialog:has(.routine-builder) > .modal-header {
 .video-private {
   text-align: center;
 }
+/* Enderezar: cuatro esquinas sobre algo rectangular del fondo. */
+.level-stage,
+.level-grid {
+  position: absolute;
+}
+.level-stage[hidden],
+.level-grid[hidden] {
+  display: none;
+}
+.level-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.level-stage polygon,
+.level-stage path {
+  fill: rgba(143, 201, 163, 0.14);
+  stroke: var(--accent);
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+.level-stage path {
+  stroke-width: 1px;
+  opacity: 0.8;
+}
+.level-stage.wrong polygon,
+.level-stage.wrong path {
+  fill: rgba(221, 143, 92, 0.18);
+  stroke: var(--orange);
+  stroke-dasharray: 6 5;
+}
+/* Zona táctil de 44 px con un anillo que deja ver la esquina. */
+.level-corner {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.level-corner::before {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6), inset 0 0 0 1.5px rgba(0, 0, 0, 0.6);
+}
+.level-lens {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 108px;
+  height: 108px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: linear-gradient(#000, #000);
+  pointer-events: none;
+}
+.level-lens.right {
+  left: auto;
+  right: 8px;
+}
+.level-lens[hidden] {
+  display: none;
+}
+.level-grid {
+  background:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(255, 255, 255, 0.55) 0 calc(50% + 0.5px), transparent 0),
+    linear-gradient(transparent calc(50% - 0.5px), rgba(255, 255, 255, 0.55) 0 calc(50% + 0.5px), transparent 0);
+  pointer-events: none;
+}
+.leveling .trim-play,
+.leveling .trim-time,
+.leveling .trim-strip,
+.leveling + .trim-tip {
+  display: none;
+}
+.level-tip {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.level-tip[hidden],
+.level-actions [hidden] {
+  display: none;
+}
+.level-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
 /* Técnica en 3D */
 .form-3d {
   margin-bottom: 18px;

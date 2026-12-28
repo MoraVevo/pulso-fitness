@@ -1,6 +1,7 @@
 // Recorte del video antes de analizarlo: vista previa y tira de fotogramas con un
 // tirador en cada extremo. El archivo no se modifica; solo se elige qué tramo leer.
 import { clipRange, MIN_CLIP_SECONDS } from "./kinematics.js";
+import { mountStraighten } from "./video-straighten.js";
 
 const THUMBS = 8;
 const KEY_STEP = 0.1;
@@ -44,10 +45,11 @@ async function drawThumbs(canvas, url, duration, cancelled) {
   video.load();
 }
 
-// Monta el recorte en box. onChange recibe { start, end } en segundos. Devuelve una
+// Monta el recorte en box. onChange recibe { start, end } en segundos y onStraighten, las
+// esquinas para enderezar (o null) y si con ellas se puede analizar. Devuelve una
 // función que libera el video. Si el navegador no puede mostrarlo, box queda oculto y
 // el análisis explicará el motivo.
-export function mountVideoTrim(box, file, onChange) {
+export function mountVideoTrim(box, file, onChange, onStraighten = () => {}) {
   const url = URL.createObjectURL(file);
   let closed = false;
   let clip = null;
@@ -55,6 +57,7 @@ export function mountVideoTrim(box, file, onChange) {
   const $ = (s) => box.querySelector(s);
   const [video, play, time, strip, frame, head] =
     ["video", ".trim-play", ".trim-time", ".trim-strip", ".trim-window", ".trim-head"].map($);
+  const stopStraighten = mountStraighten(box, $(".trim-preview"), video, onStraighten);
   const handles = { start: $(".trim-handle.start"), end: $(".trim-handle.end") };
   const percent = (s) => `${(100 * s) / video.duration}%`;
 
@@ -145,12 +148,13 @@ export function mountVideoTrim(box, file, onChange) {
     strip.hidden = video.duration <= MIN_CLIP_SECONDS;
     set("start", 0);
     showHead();
-    drawThumbs($("canvas"), url, video.duration, () => closed);
+    drawThumbs($(".trim-strip canvas"), url, video.duration, () => closed);
   });
   video.src = url;
 
   return () => {
     closed = true;
+    stopStraighten();
     video.removeAttribute("src");
     video.load();
     URL.revokeObjectURL(url);

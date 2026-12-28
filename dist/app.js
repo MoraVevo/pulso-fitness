@@ -1031,6 +1031,8 @@ function videoChooseMarkup() {
 
 // Tramo elegido para analizar, en segundos, o null si se analiza el video completo.
 let videoClip = null;
+// Esquinas marcadas para enderezar el video, o null.
+let videoCorners = null;
 
 function bindVideoChoose() {
   loadVideoAnalyzer().catch(() => {
@@ -1040,6 +1042,7 @@ function bindVideoChoose() {
   const input = $("#video-file"), pick = $("#video-pick"), tip = $("#trim-tip"), exercise = $("#video-exercise");
   let release = () => {};
   videoClip = null;
+  videoCorners = null;
   modalCleanup = () => release();
   const advise = () => {
     const kind = exercise.selectedOptions[0]?.dataset.kind;
@@ -1059,12 +1062,17 @@ function bindVideoChoose() {
     release();
     release = () => {};
     videoClip = null;
+    videoCorners = null;
     $("#video-trim").hidden = true;
     $("#video-start").disabled = !file;
     pick.classList.toggle("chosen", Boolean(file));
     pick.querySelector("span").textContent = file ? "Cambiar video" : "Elegir video";
     advise();
-    if (file) release = mountVideoTrim($("#video-trim"), file, (clip) => (videoClip = clip));
+    if (file)
+      release = mountVideoTrim($("#video-trim"), file, (clip) => (videoClip = clip), (corners, usable) => {
+        videoCorners = corners;
+        $("#video-start").disabled = !usable;
+      });
   });
   exercise.addEventListener("change", advise);
   advise();
@@ -1079,7 +1087,7 @@ function videoModal() {
   bindVideoChoose();
 }
 
-async function runVideoAnalysis(file, exerciseId, kind = "squat", clip = null) {
+async function runVideoAnalysis(file, exerciseId, kind = "squat", clip = null, corners = null) {
   videoCancel = false;
   stopVideoReplayLoop();
   videoReplay?.release();
@@ -1107,6 +1115,7 @@ async function runVideoAnalysis(file, exerciseId, kind = "squat", clip = null) {
       estaturaCm: state.profile?.height ?? null,
       kind,
       clip,
+      corners,
       mount: (video, canvas) => mountVideoStage(video, canvas),
     });
     videoReplay = { ...replay, kind };
@@ -2857,7 +2866,7 @@ document.addEventListener("click", (e) => {
       const file = $("#video-file")?.files[0];
       const select = $("#video-exercise");
       if (file && select) {
-        runVideoAnalysis(file, select.value, select.selectedOptions[0]?.dataset.kind || "squat", videoClip);
+        runVideoAnalysis(file, select.value, select.selectedOptions[0]?.dataset.kind || "squat", videoClip, videoCorners);
       }
       break;
     }

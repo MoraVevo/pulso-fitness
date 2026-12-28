@@ -34,7 +34,7 @@ const empty = (frames, times, fps) => ({
   scaleCmPerUnit: null,
 });
 
-export function analyzePullup(source, { aspect = 1, estaturaCm = null } = {}) {
+export function analyzePullup(source, { aspect = 1, estaturaCm = null, leveled = false } = {}) {
   const frames = squarePixels(source, aspect);
   const center = { x: Math.min(1, aspect) / 2, y: Math.min(1, 1 / aspect) / 2 };
   const times = frames.map((f) => f.t);
@@ -67,7 +67,7 @@ export function analyzePullup(source, { aspect = 1, estaturaCm = null } = {}) {
 
   const hanging = frames.filter((f, i) => onBar[i] && f.lm && (gap(pair(f.lm, 11), grip) ?? 0) > reach * 0.93);
   const onBarPoses = frames.filter((f, i) => onBar[i] && f.lm).map((f) => f.lm);
-  const fit = estimateTilt(hanging.map((f) => f.lm), onBarPoses, center);
+  const fit = estimateTilt(hanging.map((f) => f.lm), onBarPoses, center, leveled ? 0 : undefined);
   const tilt = fit?.tilt ?? 0;
   const flat = frames.map((f) =>
     f.lm ? f.lm.map((p) => (visible(p) ? { ...levelPoint(p, tilt, center), visibility: p.visibility } : null)) : null,

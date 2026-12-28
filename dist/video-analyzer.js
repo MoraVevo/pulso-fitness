@@ -5,6 +5,7 @@
 import { analyzeLift, loadPoint, MAX_CLIP_SECONDS } from "./kinematics.js";
 import { analyzeDeadlift } from "./deadlift.js";
 import { analyzePullup } from "./pullup.js";
+import { straightening, straightenFrames, straightPoint } from "./straighten.js";
 import { cleanPose } from "./pose-cleanup.js";
 import { backProfile } from "./back-curve.js";
 import { findPlates, trackPlate, PLATE_FRAME_SIZE } from "./plate-tracker.js";
@@ -329,6 +330,8 @@ export async function analyzeVideoFile(
     kind = "squat",
     mount = null,
     clip = null,
+    // Esquinas de algo rectangular del fondo, para corregir cómo estaba el celular.
+    corners = null,
   } = {},
 ) {
   const { frames: read, video, overlay, release } = await extractPoseFrames(file, {
@@ -343,6 +346,9 @@ export async function analyzeVideoFile(
     const aspect = video.videoWidth / video.videoHeight;
     // El análisis y la repetición del video usan los mismos puntos, ya corregidos.
     const { frames } = cleanPose(read, aspect);
+    // Se mide sobre los puntos enderezados y se dibuja sobre el video tal como se grabó.
+    const matrix = corners ? straightening(corners, aspect).matrix : null;
+    const measured = matrix ? straightenFrames(frames, aspect, matrix) : frames;
     const trail = [];
     for (const f of frames) {
       const point = f.plates ? (f.plates[0] ? toFrame(f.plates[0], aspect) : null) : loadPoint(f.lm, kind);
@@ -351,11 +357,12 @@ export async function analyzeVideoFile(
     }
     if (kind !== "hinge") {
       const analysis =
-        kind === "pull" ? analyzePullup(frames, { estaturaCm, aspect }) : analyzeLift(frames, { estaturaCm, kind, aspect });
+        kind === "pull" ? analyzePullup(measured, { estaturaCm, aspect, leveled: Boolean(matrix) }) : analyzeLift(measured, { estaturaCm, kind, aspect });
       return { analysis, replay: { video, overlay, frames, trail, release } };
     }
     const plates = trackPlate(frames.map((f) => f.plates));
-    const analysis = analyzeDeadlift(frames, plates, { aspect });
+    const straightPlates = matrix ? plates?.map((p) => straightPoint(p, matrix)) : plates;
+    const analysis = analyzeDeadlift(measured, straightPlates, { aspect });
     // Con el disco localizado, el video muestra el recorrido real de la barra.
     if (!plates) return { analysis, replay: { video, overlay, frames, trail, release } };
     const barTrail = [];

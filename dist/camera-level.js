@@ -48,11 +48,11 @@ function slope(pairs) {
 
 // { tilt, scale } con la inclinación en grados y la estatura en unidades del plano, o
 // null si no se ve lo suficiente. hanging: landmarks colgado; all: toda la serie.
-export function estimateTilt(hanging, all, center) {
+export function estimateTilt(hanging, all, center, maxTilt = MAX_TILT) {
   const still = thin(hanging, 40);
   const moving = thin(all, 200).filter((lm) => [23, 24].every((i) => visible(lm[i])));
   let best = null;
-  for (let tilt = 0; tilt <= MAX_TILT; tilt++) {
+  for (let tilt = 0; tilt <= maxTilt; tilt++) {
     const at = (lm, i) => (visible(lm[i]) ? levelPoint(lm[i], tilt, center) : null);
     const sizes = SEGMENTS.map(({ ends: [a, b], ratio, spread }) => {
       const lengths = still
