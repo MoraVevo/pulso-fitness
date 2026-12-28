@@ -201,7 +201,9 @@ export function analyzeDeadlift(source, plates, { aspect = 1 } = {}) {
       minus(mid(slice(ahead, seg.bottom - 1, seg.bottom + 1)), mid(slice(ahead, seg.start - span(0.3), seg.start))),
     ),
     lockoutDeg: r1(lockoutTorso(seg)),
-    backDeg: r1(backIn(seg.bottom - span(0.5), seg.bottom + span(0.5), torso[seg.bottom] * 0.85)),
+    // Solo cerca del fondo: al bajar y al subir, el disco cruza por delante de la espalda
+    // y deforma la silueta.
+    backDeg: r1(backIn(seg.start, seg.end, torso[seg.bottom] * 0.92)),
   });
 
   const ms = (a, b) => Math.max(0, Math.round((times[b] - times[a]) * 1000));

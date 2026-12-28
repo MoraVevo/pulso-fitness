@@ -199,6 +199,10 @@ export function segmentReps(angles, { minRomDeg = 25, } = {}) {
   // Frontera única de la zona alta: se considera que la persona volvió a extenderse
   // por encima de ella, y que empezó a bajar cuando la cruza hacia abajo.
   const topReturn = lo + range * 0.88;
+  // Si la grabación se corta al terminar la última subida, basta con haber llegado casi
+  // arriba y seguir subiendo: exigir el bloqueo completo perdería una repetición hecha.
+  const last = angles.findLastIndex((a) => a !== null);
+  const cutReturn = lo + range * 0.8;
 
   const reps = [];
   let start = -1;
@@ -243,6 +247,8 @@ export function segmentReps(angles, { minRomDeg = 25, } = {}) {
           bottom = j;
         }
       }
+      if (end < 0 && last >= angles.length - 2 && angles[last] >= cutReturn && angles[last] > (angles[last - 1] ?? 0))
+        end = last;
       if (end > bottom) {
         const rom = Math.max(...angles.slice(Math.max(0, start - 2), bottom + 1)) - angles[bottom];
         if (rom >= range * 0.45) reps.push({ start, bottom, end });

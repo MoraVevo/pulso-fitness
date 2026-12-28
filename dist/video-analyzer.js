@@ -4,6 +4,7 @@
 // video local y no se guarda ni se envía a ningún servidor.
 import { analyzeLift, loadPoint, MAX_CLIP_SECONDS } from "./kinematics.js";
 import { analyzeDeadlift } from "./deadlift.js";
+import { cleanPose } from "./pose-cleanup.js";
 import { backProfile } from "./back-curve.js";
 import { findPlates, trackPlate, PLATE_FRAME_SIZE } from "./plate-tracker.js";
 
@@ -39,7 +40,7 @@ export function drawPoseFrame(ctx, lm, trail = [], kind = "bench", bar = null) {
   if (!lm) return;
   const X = (p) => p.x * w;
   const Y = (p) => p.y * h;
-  ctx.strokeStyle = "rgba(49,91,70,0.92)";
+  ctx.strokeStyle = "rgba(134,226,170,0.95)";
   ctx.lineWidth = Math.max(2, w / 180);
   ctx.lineCap = "round";
   for (const [a, b] of POSE_PAIRS) {
@@ -78,7 +79,7 @@ async function ensureLandmarker() {
       const files = await vision.FilesetResolver.forVisionTasks(`${VENDOR}/wasm`);
       const make = (delegate) =>
         vision.PoseLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetPath: `${VENDOR}/models/pose_landmarker_lite.task`, delegate },
+          baseOptions: { modelAssetPath: `${VENDOR}/models/pose_landmarker_full.task`, delegate },
           runningMode: "VIDEO",
           numPoses: 1,
         });
@@ -329,7 +330,7 @@ export async function analyzeVideoFile(
     clip = null,
   } = {},
 ) {
-  const { frames, trail, video, overlay, release } = await extractPoseFrames(file, {
+  const { frames: read, video, overlay, release } = await extractPoseFrames(file, {
     onProgress,
     onFrame,
     shouldCancel,
@@ -339,6 +340,14 @@ export async function analyzeVideoFile(
   });
   try {
     const aspect = video.videoWidth / video.videoHeight;
+    // El análisis y la repetición del video usan los mismos puntos, ya corregidos.
+    const { frames } = cleanPose(read, aspect);
+    const trail = [];
+    for (const f of frames) {
+      const point = f.plates ? (f.plates[0] ? toFrame(f.plates[0], aspect) : null) : loadPoint(f.lm, kind);
+      if (point) trail.push(point);
+      f.barCount = trail.length;
+    }
     if (kind !== "hinge") {
       const analysis = analyzeLift(frames, { estaturaCm, kind, aspect });
       return { analysis, replay: { video, overlay, frames, trail, release } };

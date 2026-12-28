@@ -408,7 +408,7 @@ test("los registros de press validan y conservan su tipo", () => {
   assert.equal(validVideoAnalysis(legacy), true);
 });
 
-test("el fixture real de banca detecta 2 repeticiones con el codo", () => {
+test("el fixture real de banca detecta 3 repeticiones con el codo", () => {
   const raw = JSON.parse(readFileSync(new URL("../prototype/fixture-bench.json", import.meta.url), "utf8"));
   const frames = raw.frames.map((f) => ({
     t: f.t,
@@ -416,7 +416,8 @@ test("el fixture real de banca detecta 2 repeticiones con el codo", () => {
   }));
   const a = analyzeLift(frames, { estaturaCm: 175, kind: "bench" });
   assert.equal(a.kind, "bench");
-  assert.equal(a.summary.repCount, 2);
+  // La tercera llega a 159° justo cuando se corta la grabación.
+  assert.equal(a.summary.repCount, 3);
   assert.ok(a.summary.avgRomDeg > 100, `ROM media ${a.summary.avgRomDeg}`);
   assert.ok(a.summary.barDriftPct < 30, `deriva ${a.summary.barDriftPct}`);
   assert.ok(a.summary.meanConcentricVel !== null);
