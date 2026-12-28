@@ -4,6 +4,7 @@
 // video local y no se guarda ni se envía a ningún servidor.
 import { analyzeLift, loadPoint, MAX_CLIP_SECONDS } from "./kinematics.js";
 import { analyzeDeadlift } from "./deadlift.js";
+import { analyzePullup } from "./pullup.js";
 import { cleanPose } from "./pose-cleanup.js";
 import { backProfile } from "./back-curve.js";
 import { findPlates, trackPlate, PLATE_FRAME_SIZE } from "./plate-tracker.js";
@@ -349,7 +350,8 @@ export async function analyzeVideoFile(
       f.barCount = trail.length;
     }
     if (kind !== "hinge") {
-      const analysis = analyzeLift(frames, { estaturaCm, kind, aspect });
+      const analysis =
+        kind === "pull" ? analyzePullup(frames, { estaturaCm, aspect }) : analyzeLift(frames, { estaturaCm, kind, aspect });
       return { analysis, replay: { video, overlay, frames, trail, release } };
     }
     const plates = trackPlate(frames.map((f) => f.plates));

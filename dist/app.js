@@ -789,7 +789,7 @@ function startVideoReplay() {
 
 function videoStageMarkup() {
   if (!videoReplay) return "";
-  return `<div class="video-stage" id="video-stage"><canvas id="video-canvas"></canvas></div><button class="btn primary full spacer-top" data-action="replay-video">${icon("arrow")}<span id="video-replay-label">Ver con el mapeo</span></button><p class="help-text">Esqueleto y recorrido de la carga (${videoReplay.frames.some((f) => f.bar) ? "disco" : videoReplay.kind === "squat" ? "hombros" : "muñecas"}) sobre tu video. El video no se guarda: esta vista vive solo durante la sesión.</p>`;
+  return `<div class="video-stage" id="video-stage"><canvas id="video-canvas"></canvas></div><button class="btn primary full spacer-top" data-action="replay-video">${icon("arrow")}<span id="video-replay-label">Ver con el mapeo</span></button><p class="help-text">Esqueleto y recorrido de la carga (${videoReplay.frames.some((f) => f.bar) ? "disco" : ["squat", "pull"].includes(videoReplay.kind) ? "hombros" : "muñecas"}) sobre tu video. El video no se guarda: esta vista vive solo durante la sesión.</p>`;
 }
 
 const velLabel = (r) =>
@@ -801,6 +801,7 @@ const velLabel = (r) =>
 const VIDEO_LIFT_GROUPS = [
   ["Sentadilla · vista lateral", "squat", ["squat"]],
   ["Peso muerto · vista lateral", "hinge", ["hinge"]],
+  ["Dominadas · de frente o de espalda", "pull", ["pullup"]],
   ["Press de banca e inclinado · vista lateral", "bench", ["press", "incline"]],
 ];
 
@@ -835,7 +836,7 @@ function dayVideoSection() {
       return `<article class="cardio-entry"><div class="cardio-entry-icon">${icon("spark")}</div><div class="cardio-entry-info"><h3>${esc(ex ? ex.name : r.exerciseId)}</h3>${scoreLabel(r)}<p>ROM media ${fmt(r.summary.avgRomDeg)}° · ${phaseLabel(r.summary.avgEccentricMs)} bajar · ${phaseLabel(r.summary.avgConcentricMs)} subir</p><span>${velLabel(r)}</span></div><div class="cardio-entry-energy"><strong>${r.summary.repCount}</strong><small>reps</small><div>${iconButton("search", "view-video", "Ver análisis", `data-id="${r.id}"`)}${iconButton("trash", "delete-video", "Eliminar análisis", `data-id="${r.id}"`)}</div></div></article>`;
     })
     .join("");
-  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("spark")}</div><div><h3>Análisis por video</h3><p>${records.length ? `${records.length} ${records.length === 1 ? "serie analizada" : "series analizadas"}` : "Una serie por video, de lado"}</p></div>${iconButton("plus", "new-video-analysis", "Analizar un video")}</div>${records.length ? rows : `<p class="help-text">Cuenta tus repeticiones y revisa tu técnica en sentadilla y peso muerto. El video se procesa en tu navegador y no se guarda.</p>`}<details class="cardio-method"><summary>Cómo interpretar el análisis</summary><p>Las medidas son estimadas desde la posición del cuerpo. En sentadilla y peso muerto dan una nota del 1 al 10; en press solo se registran. No son un diagnóstico.</p><p>Para contar bien: cámara fija de lado, cuerpo completo y una sola serie. Recorta los momentos en que te acomodas.</p><p>La velocidad usa tu estatura para aproximar cm/s; sin ella se muestran unidades relativas.</p></details></div>`;
+  return `<div class="exercise-card day-cardio"><div class="exercise-top"><div class="cardio-badge">${icon("spark")}</div><div><h3>Análisis por video</h3><p>${records.length ? `${records.length} ${records.length === 1 ? "serie analizada" : "series analizadas"}` : "Una serie por video"}</p></div>${iconButton("plus", "new-video-analysis", "Analizar un video")}</div>${records.length ? rows : `<p class="help-text">Cuenta tus repeticiones y revisa tu técnica en sentadilla, peso muerto y dominadas. El video se procesa en tu navegador y no se guarda.</p>`}<details class="cardio-method"><summary>Cómo interpretar el análisis</summary><p>Las medidas son estimadas desde la posición del cuerpo. En sentadilla, peso muerto y dominadas dan una nota del 1 al 10; en press solo se registran. No son un diagnóstico.</p><p>Para contar bien: cámara fija, cuerpo completo y una sola serie. Graba de lado; en dominadas, de frente o de espalda. Recorta los momentos en que te acomodas.</p><p>La velocidad usa tu estatura para aproximar cm/s; sin ella se muestran unidades relativas.</p></details></div>`;
 }
 
 function videoBarPathSvg(points) {
@@ -887,6 +888,12 @@ const REVIEW_TEXT = {
   },
 };
 
+REVIEW_TEXT.pull = {
+  name: "dominada",
+  limits:
+    "La inclinación del celular se corrige con las proporciones de tu cuerpo, así que los centímetros son aproximados y estirar el cuello no cuenta. Desde ahí no se ve bien si te balanceas hacia delante y atrás. Los límites son criterios prácticos de Pulso.",
+};
+
 const REVIEW_ORDER = { review: 0, limit: 1, ok: 2, unknown: 3 };
 
 function reviewItems(checks) {
@@ -918,7 +925,7 @@ function reviewSection(review, title) {
 function videoReviewMarkup(r) {
   const review = reviewTechnique(r);
   if (!review) return "";
-  const text = REVIEW_TEXT[r.kind === "hinge" ? r.variant : "squat"];
+  const text = REVIEW_TEXT[r.kind === "hinge" ? r.variant : r.kind === "pull" ? "pull" : "squat"];
   if (review.reason === "movement")
     return `<section class="video-review"><h3>Esto no parece una sentadilla</h3><p>La cadera casi no baja, así que no se revisó la técnica. Si elegiste otro ejercicio por error, elimina este análisis.</p></section>`;
   const title = {
@@ -930,9 +937,11 @@ function videoReviewMarkup(r) {
   if (review.verdict === "unknown") {
     const why =
       review.reason === "view"
-        ? "La cámara no parece estar de lado, y en diagonal los ángulos quedan falseados."
+        ? r.kind === "pull"
+          ? "La cámara no parece estar de frente ni de espalda, y de lado un brazo tapa al otro."
+          : "La cámara no parece estar de lado, y en diagonal los ángulos quedan falseados."
         : "No se vieron bien las articulaciones o el disco en suficientes repeticiones.";
-    main = `<section class="video-review"><h3>No se pudo revisar tu técnica</h3><p>${why} Las repeticiones y los tiempos sí se guardaron. Para la próxima, coloca la cámara de lado, a la altura de la cadera, con el cuerpo completo en cuadro.</p></section>`;
+    main = `<section class="video-review"><h3>No se pudo revisar tu técnica</h3><p>${why} Las repeticiones y los tiempos sí se guardaron. Para la próxima, ${r.kind === "pull" ? "pon el celular en el suelo, de frente o de espalda y a unos 3 metros, con la barra y los pies en cuadro" : "coloca la cámara de lado, a la altura de la cadera, con el cuerpo completo en cuadro"}.</p></section>`;
   } else main = reviewSection(review, title[review.verdict]);
   const noPlate =
     r.kind === "hinge" && !r.plateSeen
@@ -951,7 +960,7 @@ function videoReviewMarkup(r) {
   const limits =
     review.verdict === "unknown" && !extra
       ? ""
-      : `<p class="help-text">La nota es estimada: solo cuenta lo que se ve de lado y los ángulos pueden desviarse entre 5° y 15°. ${(extra ? REVIEW_TEXT.floor : text).limits}</p>`;
+      : `<p class="help-text">La nota es estimada: solo cuenta lo que se ve en el video y los ángulos pueden desviarse entre 5° y 15°. ${(extra ? REVIEW_TEXT.floor : text).limits}</p>`;
   return noPlate + (pickup?.verdict === "review" ? extra + main : main + extra) + limits;
 }
 
@@ -990,7 +999,7 @@ function videoResultsMarkup(r) {
     session && session.exercises.length
       ? button(`Registrar serie de ${r.summary.repCount} reps`, "record-video-set", "check", "full spacer-top", `data-id="${r.id}"`)
       : `<p class="help-text spacer-top">Crea una sesión del día para registrar esta serie.</p>`;
-  const barSource = !r.method || r.kind === "bench" ? "" : r.kind === "squat" ? ", medido en los hombros" : r.plateSeen ? ", medido en el disco" : "";
+  const barSource = !r.method || r.kind === "bench" ? "" : ["squat", "pull"].includes(r.kind) ? ", medido en los hombros" : r.plateSeen ? ", medido en el disco" : "";
   const reviewed = videoReviewMarkup(r);
   return `<div class="video-results">${r.method ? "" : `<p class="info-box">Análisis con el método anterior: sus grados y velocidades no son comparables con los nuevos.</p>`}${form3dMarkup(r)}${reviewed}<div class="video-stats"><div><strong>${r.summary.repCount}</strong><span>reps</span></div><div><strong>${fmt(r.summary.avgRomDeg)}°</strong><span>ROM media</span></div><div><strong>${phaseLabel(r.summary.avgEccentricMs)}</strong><span>bajar</span></div><div><strong>${fmt(r.summary.avgConcentricMs / 1000, 1)} s</strong><span>subir</span></div><div><strong>${fmt(r.summary.tutMs / 1000)}</strong><span>s bajo tensión</span></div><div><strong>${r.summary.meanConcentricVel != null ? fmt(r.summary.meanConcentricVel, 1) : "—"}</strong><span>${r.velocityUnit === "cm" ? "cm/s al subir" : "u/s al subir"}</span></div></div>${videoReplay?.recordId === r.id ? videoStageMarkup() : ""}<div class="video-path-wrap">${videoBarPathSvg(r.barPath.points)}<p class="help-text">Recorrido de la carga${barSource}${r.summary.barDriftPct != null ? ` · deriva horizontal ${fmt(r.summary.barDriftPct)}% del recorrido vertical` : ""}. Verde: inicio · naranja: fin.</p></div><table class="video-table"><thead><tr><th>#</th><th>ROM</th><th>Bajar</th><th>Subir</th><th>Pausa</th></tr></thead><tbody>${rows}</tbody></table>${r.summary.romConsistencyPct != null ? `<p class="help-text">Consistencia del ROM entre repeticiones: ${fmt(r.summary.romConsistencyPct)}%.</p>` : ""}${register}<p class="help-text">Visibilidad del cuerpo: ${fmt(r.quality.visibilityPct)}% · ${r.quality.framesTracked} de ${r.quality.framesAnalyzed} fotogramas con la pose detectada.</p><p class="help-text">Medidas estimadas: orientan, pero no sustituyen a un profesional.</p></div>`;
 }
@@ -1017,7 +1026,7 @@ function openVideoResults(id) {
 }
 
 function videoChooseMarkup() {
-  return `<div class="video-choose"><div class="field wide"><label for="video-exercise">Ejercicio</label><select id="video-exercise">${videoExerciseOptions()}</select></div><label class="video-file" id="video-pick" for="video-file">${icon("upload")}<span>Elegir video</span><small>De lado y de cuerpo completo</small></label><input id="video-file" type="file" accept="video/mp4,video/webm,video/*" class="hide"><div class="video-trim" id="video-trim" hidden></div><p class="trim-tip" id="trim-tip" hidden>${icon("info")}<span></span></p><button class="btn primary full" id="video-start" data-action="start-video" disabled>${icon("spark")}Analizar</button><p id="video-model-status" class="help-text video-private">Tu video no sale de este dispositivo.</p></div>`;
+  return `<div class="video-choose"><div class="field wide"><label for="video-exercise">Ejercicio</label><select id="video-exercise">${videoExerciseOptions()}</select></div><label class="video-file" id="video-pick" for="video-file">${icon("upload")}<span>Elegir video</span><small id="video-view"></small></label><input id="video-file" type="file" accept="video/mp4,video/webm,video/*" class="hide"><div class="video-trim" id="video-trim" hidden></div><p class="trim-tip" id="trim-tip" hidden>${icon("info")}<span></span></p><button class="btn primary full" id="video-start" data-action="start-video" disabled>${icon("spark")}Analizar</button><p id="video-model-status" class="help-text video-private">Tu video no sale de este dispositivo.</p></div>`;
 }
 
 // Tramo elegido para analizar, en segundos, o null si se analiza el video completo.
@@ -1033,10 +1042,17 @@ function bindVideoChoose() {
   videoClip = null;
   modalCleanup = () => release();
   const advise = () => {
-    tip.hidden = !input.files[0];
-    tip.lastElementChild.textContent = exercise.selectedOptions[0]?.dataset.kind === "hinge"
-      ? "Deja 3 s antes de levantar la barra."
-      : "Empieza justo antes de la primera repetición.";
+    const kind = exercise.selectedOptions[0]?.dataset.kind;
+    $("#video-view").textContent = kind === "pull" ? "De frente o de espalda, de cuerpo completo" : "De lado y de cuerpo completo";
+    // En dominadas importa cómo se graba: el consejo aparece antes de elegir el video.
+    tip.hidden = !input.files[0] && kind !== "pull";
+    tip.lastElementChild.textContent = !input.files[0]
+      ? "Celular en el suelo, mejor de frente que de espalda, a unos 3 metros (3 pasos largos). Que se vean la barra y tus pies."
+      : kind === "hinge"
+        ? "Deja 3 s antes de levantar la barra."
+        : kind === "pull"
+          ? "Empieza cuando ya estés colgado, un segundo antes de subir."
+          : "Empieza justo antes de la primera repetición.";
   };
   input.addEventListener("change", () => {
     const file = input.files[0];
@@ -1051,6 +1067,7 @@ function bindVideoChoose() {
     if (file) release = mountVideoTrim($("#video-trim"), file, (clip) => (videoClip = clip));
   });
   exercise.addEventListener("change", advise);
+  advise();
 }
 
 function videoModal() {
@@ -1101,7 +1118,7 @@ async function runVideoAnalysis(file, exerciseId, kind = "squat", clip = null) {
         seen
           ? "No se detectaron repeticiones completas, así que no se guardó el análisis."
           : "No se detectó un cuerpo en ningún fotograma, así que no se guardó el análisis.",
-        `${videoStageMarkup()}<p class="help-text">Visibilidad del cuerpo: ${fmt(analysis.quality.visibilityPct)}%. Si el cuerpo se ve completo y de lado, el conteo mejora. Prueba cámara fija, una serie completa y ropa que no oculte las piernas.</p>${button("Elegir otro video", "new-video-analysis", "upload", "full spacer-top")}`,
+        `${videoStageMarkup()}<p class="help-text">Visibilidad del cuerpo: ${fmt(analysis.quality.visibilityPct)}%. ${kind === "pull" ? "Si se ven tu cuerpo completo y la barra, de frente o de espalda, el conteo mejora." : "Si el cuerpo se ve completo y de lado, el conteo mejora."} Prueba cámara fija, una serie completa y ropa que no oculte las piernas.</p>${button("Elegir otro video", "new-video-analysis", "upload", "full spacer-top")}`,
       );
       if (videoReplay) {
         mountVideoStage(videoReplay.video, videoReplay.overlay);

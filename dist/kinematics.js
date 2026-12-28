@@ -148,7 +148,7 @@ export function interpolateGaps(xs, maxGap = 6) {
 // torso y, en el fondo, el disco tapa las manos y su posición estimada se desvía.
 export function loadPoint(lm, kind = "bench") {
   if (!lm) return null;
-  const pts = (kind === "squat" ? SHOULDERS : WRISTS).map((i) => lm[i]).filter(visible);
+  const pts = (kind === "squat" || kind === "pull" ? SHOULDERS : WRISTS).map((i) => lm[i]).filter(visible);
   return pts.length ? { x: mean(pts.map((p) => p.x)), y: mean(pts.map((p) => p.y)) } : null;
 }
 
@@ -569,7 +569,7 @@ export function toVideoAnalysis(analysis, { id, date, exerciseId, createdAt }) {
     // 2: ángulos corregidos por la proporción del video. Sin este campo, el registro
     // es anterior y sus grados y velocidades no son comparables con los nuevos.
     method: 2,
-    kind: ["bench", "hinge"].includes(analysis.kind) ? analysis.kind : "squat",
+    kind: ["bench", "hinge", "pull"].includes(analysis.kind) ? analysis.kind : "squat",
     ...(analysis.kind === "hinge"
       ? { variant: analysis.variant, plateSeen: analysis.plateSeen, pulls: analysis.pulls }
       : {}),
@@ -584,6 +584,7 @@ export function toVideoAnalysis(analysis, { id, date, exerciseId, createdAt }) {
       pauseMs: r.pauseMs,
       ...(r.posture ? { posture: r.posture } : {}),
       ...(r.hinge ? { hinge: r.hinge } : {}),
+      ...(r.pull ? { pull: r.pull } : {}),
     })),
     summary: {
       repCount: analysis.summary.repCount,
@@ -625,6 +626,11 @@ const HINGE_FIELDS = ["hipStartPct", "hipsFirstPct", "rollCm", "pathCm", "torsoD
 const hingeCheck = (h) =>
   h && typeof h === "object" && HINGE_FIELDS.every((k) => h[k] === undefined || optional(h[k], -1e4, 1e4));
 
+// Medidas de dominadas: barbilla sobre la barra, brazo al colgar, balanceo, piernas y
+// diferencia entre hombros.
+const PULL_FIELDS = ["chinCm", "hangDeg", "swingCm", "kickDeg", "unevenDeg"];
+const pullCheck = (p) => p && typeof p === "object" && PULL_FIELDS.every((k) => optional(p[k], -1e4, 1e4));
+
 const repCheck = (r) =>
   r &&
   typeof r === "object" &&
@@ -635,7 +641,8 @@ const repCheck = (r) =>
   num(r.concentricMs, 0, 60000) &&
   num(r.pauseMs, 0, 60000) &&
   (r.posture === undefined || postureCheck(r.posture)) &&
-  (r.hinge === undefined || hingeCheck(r.hinge));
+  (r.hinge === undefined || hingeCheck(r.hinge)) &&
+  (r.pull === undefined || pullCheck(r.pull));
 
 // Validador del registro persistido, al estilo de validCardioRecord.
 export function validVideoAnalysis(r) {
@@ -653,7 +660,7 @@ export function validVideoAnalysis(r) {
     r.source === "video" &&
     (r.method === undefined || r.method === 2) &&
     (r.shoulderSpread === undefined || optional(r.shoulderSpread, 0, 1000)) &&
-    (r.kind === undefined || ["squat", "bench", "hinge"].includes(r.kind)) &&
+    (r.kind === undefined || ["squat", "bench", "hinge", "pull"].includes(r.kind)) &&
     (r.variant === undefined || r.variant === "rdl" || r.variant === "floor") &&
     (r.plateSeen === undefined || typeof r.plateSeen === "boolean") &&
     (r.pulls === undefined ||

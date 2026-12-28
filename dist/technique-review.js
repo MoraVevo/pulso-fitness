@@ -1,6 +1,6 @@
-// Revisión de técnica de una serie grabada de lado: sentadilla, peso muerto rumano y
-// peso muerto desde el suelo. Parte de las medidas por repetición de kinematics.js y
-// deadlift.js. Funciones puras: sin DOM.
+// Revisión de técnica de una serie grabada, de lado salvo en dominadas: sentadilla, peso muerto rumano,
+// peso muerto desde el suelo y dominadas. Parte de las medidas por repetición de
+// kinematics.js, deadlift.js y pullup.js. Funciones puras: sin DOM.
 //
 // En sentadilla, profundidad y torso siguen el Back Squat Assessment (Myer et al., 2014): cadera al
 // menos a la altura de la rodilla y torso paralelo a la espinilla. En peso muerto,
@@ -263,6 +263,84 @@ const FLOOR = [
   LOCKOUT,
 ];
 
+// Dominadas de frente o de espalda. La barbilla lleva una franja amplia porque su altura
+// se calcula tras nivelar la imagen, con unos 6 cm de margen.
+const PULLUP = [
+  {
+    id: "chin",
+    label: "Barbilla sobre la barra",
+    weight: 2,
+    good: -6,
+    bad: -12,
+    pick: (r) => r.pull?.chinCm,
+    value: (v) =>
+      v >= 6 ? "La barbilla pasa la barra" : v >= -6 ? "La barbilla llega a la altura de la barra" : `Le faltan unos ${r0(-v)} cm a la barbilla`,
+    why: "Subir hasta el final completa el trabajo de la espalda.",
+    tip: "Lleva los codos hacia las costillas, sin estirar el cuello. Si no llegas, usa una banda o haz menos repeticiones.",
+  },
+  {
+    id: "hang",
+    label: "Brazos estirados abajo",
+    weight: 2,
+    good: 145,
+    bad: 125,
+    pick: (r) => r.pull?.hangDeg,
+    value: (v) => (v >= 145 ? "Empiezas con los brazos casi estirados" : `Empiezas con el codo a ${r0(v)}°`),
+    why: "Empezar cada repetición desde abajo usa todo el recorrido.",
+    tip: "Baja hasta casi estirar los brazos, con los hombros activos, antes de volver a subir.",
+  },
+  {
+    id: "uneven",
+    label: "Los dos brazos a la vez",
+    weight: 2,
+    good: 8,
+    bad: 14,
+    pick: (r) => r.pull?.unevenDeg,
+    value: (v) => (v <= 8 ? "Los hombros suben a la par" : `Un hombro sube más que el otro (${r0(v)}°)`),
+    why: "Si un lado sube más, ese brazo carga de más.",
+    tip: "Centra las manos en la barra y tira con los dos codos hacia abajo a la vez.",
+  },
+  {
+    id: "swing",
+    label: "Cuerpo centrado",
+    good: 12,
+    bad: 25,
+    pick: (r) => r.pull?.swingCm,
+    value: (v) => (v <= 12 ? "La cadera apenas se mueve hacia los lados" : `La cadera se mueve unos ${r0(v)} cm hacia los lados`),
+    why: "El impulso le quita trabajo a la espalda y hace difícil comparar tus series.",
+    tip: "Aprieta abdomen y glúteos, y espera a quedar quieto antes de la siguiente.",
+  },
+  {
+    id: "kick",
+    label: "Piernas quietas",
+    good: 30,
+    bad: 50,
+    pick: (r) => r.pull?.kickDeg,
+    value: (v) => (v <= 30 ? "Las piernas no ayudan" : `Los muslos se mueven unos ${r0(v)}° durante la repetición`),
+    why: "Patear suma impulso y resta esfuerzo a los brazos y la espalda.",
+    tip: "Cruza los tobillos o deja las piernas un poco adelante, y mantenlas ahí.",
+  },
+  {
+    ...DESCENT,
+    // Sin tiempo de bajada: se soltó la barra arriba.
+    pick: (r) => r.eccentricMs || null,
+    why: "Bajar despacio también fortalece la espalda y cuida los hombros.",
+    tip: "Frena la bajada: cuenta al menos un segundo hasta colgarte.",
+  },
+  {
+    id: "consistency",
+    label: "Misma altura en la serie",
+    good: 5,
+    bad: 10,
+    relative: -1,
+    pick: (r) => r.pull?.chinCm,
+    value: (v) =>
+      v <= 5 ? "Ninguna repetición se quedó corta respecto al resto" : `Una repetición quedó ${r0(v)} cm más abajo que el resto`,
+    why: "Perder altura durante la serie suele indicar fatiga.",
+    tip: "Termina la serie cuando ya no llegues a la misma altura.",
+  },
+];
+
 function grade(v, { good, bad }) {
   const sign = good < bad ? 1 : -1;
   if (v * sign <= good * sign) return "ok";
@@ -341,6 +419,8 @@ function shinRisk(checks) {
 }
 
 const unknown = (reason) => ({ verdict: "unknown", reason, score: null, checks: [] });
+// En dominadas la cámara va de frente o de espalda: ahí los hombros se ven anchos.
+const MIN_PULL_SPREAD = 0.38;
 const notLateral = (record) => record.shoulderSpread != null && record.shoulderSpread > MAX_SHOULDER_SPREAD;
 
 function reviewSquat(record) {
@@ -370,6 +450,10 @@ function reviewDeadlift(record) {
 // (press o registros anteriores). verdict: "ok" | "limit" | "review" | "unknown".
 export function reviewTechnique(record) {
   if (!record?.reps?.length || record.kind === "bench") return null;
+  if (record.kind === "pull")
+    return record.shoulderSpread == null || record.shoulderSpread < MIN_PULL_SPREAD
+      ? unknown("view")
+      : summarize(evaluate(PULLUP, record.reps), "chin", 4);
   return record.kind === "hinge" ? reviewDeadlift(record) : reviewSquat(record);
 }
 
