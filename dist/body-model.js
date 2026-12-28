@@ -218,7 +218,7 @@ export function buildBarbell(plateRadius = 0.19) {
   const barbell = new THREE.Group();
   const steel = new THREE.MeshStandardMaterial({ color: 0x909baa, roughness: 0.32, metalness: 0.55 });
   const grip = new THREE.MeshStandardMaterial({ color: 0x586371, roughness: 0.56, metalness: 0.25 });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x273246, roughness: 0.82 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x3d4641, roughness: 0.82 });
   function cylinder(radius, width, x, material) {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 32), material);
     mesh.rotation.z = Math.PI / 2;

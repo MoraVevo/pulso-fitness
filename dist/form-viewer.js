@@ -15,7 +15,7 @@ import { SPINE, TOLERANCE, clipStyle, comparedParts, mainDifference, referenceAn
 import { clipAt } from "./motion-clip.js";
 
 const GRAY = new THREE.Color(0xb2b9c2);
-const BLUE = new THREE.Color(0x7f9cf0);
+const GREEN = new THREE.Color(0xa8e0bd);
 const ORANGE = new THREE.Color(0xe8874a);
 const PARTS = ["shin", "thigh", "torso", "arm"];
 const X = new THREE.Vector3(1, 0, 0);
@@ -268,13 +268,13 @@ export function mountFormViewer(container, record) {
     scene.add(light);
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(1.1, 48),
-      new THREE.MeshStandardMaterial({ color: 0xc9d4e8, roughness: 1, transparent: true, opacity: 0.6 }),
+      new THREE.MeshStandardMaterial({ color: 0x4a5a51, roughness: 1, transparent: true, opacity: 0.6 }),
     );
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
     const parts = buildParts(gltf.scene, record.kind === "hinge");
     const mine = new FormBody(parts, GRAY, ORANGE);
-    const ideal = new FormBody(parts, BLUE, BLUE);
+    const ideal = new FormBody(parts, GREEN, GREEN);
     scene.add(mine.group, mine.bar, ideal.group, ideal.bar);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -332,7 +332,7 @@ export function mountFormViewer(container, record) {
         path.material.dispose();
       }
       const steps = Array.from({ length: 25 }, (_, k) => scenePoses(clip, style, k / 24));
-      paths = [pathTube(steps.map((p) => p.mine.bar), ORANGE, 0.79 * from), pathTube(steps.map((p) => p.ideal.bar), BLUE, 0.785 * from)];
+      paths = [pathTube(steps.map((p) => p.mine.bar), ORANGE, 0.79 * from), pathTube(steps.map((p) => p.ideal.bar), GREEN, 0.785 * from)];
       scene.add(...paths);
       container.querySelectorAll("[data-clip]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.clip === i)));
       [u, rest] = [0, 0];

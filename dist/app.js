@@ -526,7 +526,7 @@ function miniWeightChart() {
         `${(i / (ws.length - 1)) * 140 + 5},${50 - ((w.kg - min) / (max - min)) * 38}`,
     )
     .join(" ");
-  return `<svg class="mini-chart" viewBox="0 0 150 58" aria-label="Tendencia del peso" role="img"><polyline points="${points}" fill="none" stroke="#4566a9" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  return `<svg class="mini-chart" viewBox="0 0 150 58" aria-label="Tendencia del peso" role="img"><polyline points="${points}" fill="none" stroke="#8fc9a3" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
 function nutritionPage() {
   return `${heading("Alimenta tu progreso.", "Busca, elige tu porción y sigue con tu día.", button("Repetir día anterior", "copy-day", "copy", "") + button("Registrar alimento", "add-food"), "ALIMENTACIÓN")}<section class="nutrition-summary">${calorieCard()}${macrosCard()}</section>${meals
@@ -992,7 +992,7 @@ function videoResultsMarkup(r) {
       : `<p class="help-text spacer-top">Crea una sesión del día para registrar esta serie.</p>`;
   const barSource = !r.method || r.kind === "bench" ? "" : r.kind === "squat" ? ", medido en los hombros" : r.plateSeen ? ", medido en el disco" : "";
   const reviewed = videoReviewMarkup(r);
-  return `<div class="video-results">${r.method ? "" : `<p class="info-box">Análisis con el método anterior: sus grados y velocidades no son comparables con los nuevos.</p>`}${form3dMarkup(r)}${reviewed}<div class="video-stats"><div><strong>${r.summary.repCount}</strong><span>reps</span></div><div><strong>${fmt(r.summary.avgRomDeg)}°</strong><span>ROM media</span></div><div><strong>${phaseLabel(r.summary.avgEccentricMs)}</strong><span>bajar</span></div><div><strong>${fmt(r.summary.avgConcentricMs / 1000, 1)} s</strong><span>subir</span></div><div><strong>${fmt(r.summary.tutMs / 1000)}</strong><span>s bajo tensión</span></div><div><strong>${r.summary.meanConcentricVel != null ? fmt(r.summary.meanConcentricVel, 1) : "—"}</strong><span>${r.velocityUnit === "cm" ? "cm/s al subir" : "u/s al subir"}</span></div></div>${videoReplay?.recordId === r.id ? videoStageMarkup() : ""}<div class="video-path-wrap">${videoBarPathSvg(r.barPath.points)}<p class="help-text">Recorrido de la carga${barSource}${r.summary.barDriftPct != null ? ` · deriva horizontal ${fmt(r.summary.barDriftPct)}% del recorrido vertical` : ""}. Azul: inicio · naranja: fin.</p></div><table class="video-table"><thead><tr><th>#</th><th>ROM</th><th>Bajar</th><th>Subir</th><th>Pausa</th></tr></thead><tbody>${rows}</tbody></table>${r.summary.romConsistencyPct != null ? `<p class="help-text">Consistencia del ROM entre repeticiones: ${fmt(r.summary.romConsistencyPct)}%.</p>` : ""}${register}<p class="help-text">Visibilidad del cuerpo: ${fmt(r.quality.visibilityPct)}% · ${r.quality.framesTracked} de ${r.quality.framesAnalyzed} fotogramas con la pose detectada.</p><p class="help-text">Medidas estimadas: orientan, pero no sustituyen a un profesional.</p></div>`;
+  return `<div class="video-results">${r.method ? "" : `<p class="info-box">Análisis con el método anterior: sus grados y velocidades no son comparables con los nuevos.</p>`}${form3dMarkup(r)}${reviewed}<div class="video-stats"><div><strong>${r.summary.repCount}</strong><span>reps</span></div><div><strong>${fmt(r.summary.avgRomDeg)}°</strong><span>ROM media</span></div><div><strong>${phaseLabel(r.summary.avgEccentricMs)}</strong><span>bajar</span></div><div><strong>${fmt(r.summary.avgConcentricMs / 1000, 1)} s</strong><span>subir</span></div><div><strong>${fmt(r.summary.tutMs / 1000)}</strong><span>s bajo tensión</span></div><div><strong>${r.summary.meanConcentricVel != null ? fmt(r.summary.meanConcentricVel, 1) : "—"}</strong><span>${r.velocityUnit === "cm" ? "cm/s al subir" : "u/s al subir"}</span></div></div>${videoReplay?.recordId === r.id ? videoStageMarkup() : ""}<div class="video-path-wrap">${videoBarPathSvg(r.barPath.points)}<p class="help-text">Recorrido de la carga${barSource}${r.summary.barDriftPct != null ? ` · deriva horizontal ${fmt(r.summary.barDriftPct)}% del recorrido vertical` : ""}. Verde: inicio · naranja: fin.</p></div><table class="video-table"><thead><tr><th>#</th><th>ROM</th><th>Bajar</th><th>Subir</th><th>Pausa</th></tr></thead><tbody>${rows}</tbody></table>${r.summary.romConsistencyPct != null ? `<p class="help-text">Consistencia del ROM entre repeticiones: ${fmt(r.summary.romConsistencyPct)}%.</p>` : ""}${register}<p class="help-text">Visibilidad del cuerpo: ${fmt(r.quality.visibilityPct)}% · ${r.quality.framesTracked} de ${r.quality.framesAnalyzed} fotogramas con la pose detectada.</p><p class="help-text">Medidas estimadas: orientan, pero no sustituyen a un profesional.</p></div>`;
 }
 
 function openVideoResults(id) {
@@ -1495,7 +1495,7 @@ function recentExerciseUnit(id, date) {
   return "kg";
 }
 function muscleModelCard() {
-  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a></p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><div class="muscle-scale" aria-label="Escala semanal: azul 0 series, rojo 12 o más"><span>0 series</span><span class="muscle-scale-bar" aria-hidden="true"></span><span>12 o más</span></div></article>`;
+  return `<article class="card muscle-model-card"><div class="section-heading"><div><h2>Modelo muscular</h2><p>Arrastra para girar · <a href="./anatomy/ATTRIBUTION.md" target="_blank" rel="noopener">Créditos</a></p></div></div><div class="muscle-model" id="muscle-model"><p class="muscle-model-status" role="status">Cargando modelo…</p></div><div class="muscle-scale" aria-label="Escala semanal: verde grisáceo 0 series, rojo 12 o más"><span>0 series</span><span class="muscle-scale-bar" aria-hidden="true"></span><span>12 o más</span></div></article>`;
 }
 function muscleVolumeCard() {
   const stats = currentTrainingStats();
@@ -1506,7 +1506,7 @@ function muscleVolumeCard() {
   const names = [
     ...new Set([...muscleNames, ...Object.keys(stats.muscleBreakdown)]),
   ];
-  return `<article class="card muscle-volume"><div class="section-heading"><div><h2>Series por músculo</h2></div>${icon("chart")}</div><div class="chart-legend"><span><i class="bullet"></i> Directas</span><span><i class="bullet" style="background:#bdd19f"></i> Indirectas</span></div><p class="muscle-detail-hint">Toca un grupo para ver sus músculos.</p><table class="muscle-table"><caption class="sr-only">Series completadas por grupo en ${periodLabel().toLowerCase()}</caption><thead><tr><th>Grupo</th><th>Directas</th><th>Indirectas</th><th>Total</th></tr></thead><tbody>${names
+  return `<article class="card muscle-volume"><div class="section-heading"><div><h2>Series por músculo</h2></div>${icon("chart")}</div><div class="chart-legend"><span><i class="bullet"></i> Directas</span><span><i class="bullet" style="background:#87938c"></i> Indirectas</span></div><p class="muscle-detail-hint">Toca un grupo para ver sus músculos.</p><table class="muscle-table"><caption class="sr-only">Series completadas por grupo en ${periodLabel().toLowerCase()}</caption><thead><tr><th>Grupo</th><th>Directas</th><th>Indirectas</th><th>Total</th></tr></thead><tbody>${names
     .map((m, index) => {
       const row = stats.muscleBreakdown[m] || {
         direct: 0,
@@ -1617,31 +1617,31 @@ function bodyPlot(rows, series, aria) {
   const detail = (w) => [dateLabel(w.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), ...scaled.filter((sr) => sr.rows.includes(w)).map((sr) => `${sr.label}: ${fmt(sr.value(w), 1)} ${sr.unit}`), ...(w.bodyFat && navyBodyFat(w.bodyFat) !== null ? [`Masa grasa: ${fmt((w.kg * navyBodyFat(w.bodyFat)) / 100, 1)} kg`, `Masa magra: ${fmt(w.kg * (1 - navyBodyFat(w.bodyFat) / 100), 1)} kg`] : [])];
   const uniq = (arr) => [...new Set(arr)];
   const lines = scaled.map((sr) => `<polyline points="${sr.rows.map((w) => `${x(w)},${y(sr.value(w), sr.range)}`).join(" ")}" fill="none" stroke="${sr.color}" stroke-width="2.5" stroke-linejoin="round"/>${sr.rows.map((w) => `<circle cx="${x(w)}" cy="${y(sr.value(w), sr.range)}" r="3.5" fill="${sr.color}"/><circle class="plot-hit" cx="${x(w)}" cy="${y(sr.value(w), sr.range)}" r="11" fill="transparent" tabindex="0" role="button" aria-label="${esc(detail(w).join(". "))}" data-plot-point="${esc(JSON.stringify(uniq(detail(w))))}" data-px="${x(w) / 520}" data-py="${y(sr.value(w), sr.range) / 220}"/>`).join("")}`).join("");
-  const grid = [0, 1, 2, 3, 4].map((i) => `<line x1="45" y1="${25 + i * 42.5}" x2="470" y2="${25 + i * 42.5}" stroke="#e7ecdf" stroke-dasharray="4 4"/>${scaled.map((sr, k) => `<text x="${k ? 478 : 0}" y="${29 + i * 42.5}" fill="${sr.color}" font-size="10">${fmt(sr.range[1] - ((sr.range[1] - sr.range[0]) * i) / 4, 1)}</text>`).join("")}`).join("");
+  const grid = [0, 1, 2, 3, 4].map((i) => `<line x1="45" y1="${25 + i * 42.5}" x2="470" y2="${25 + i * 42.5}" stroke="#35423b" stroke-dasharray="4 4"/>${scaled.map((sr, k) => `<text x="${k ? 478 : 0}" y="${29 + i * 42.5}" fill="${sr.color}" font-size="10">${fmt(sr.range[1] - ((sr.range[1] - sr.range[0]) * i) / 4, 1)}</text>`).join("")}`).join("");
   return `<div class="plot-wrap"><svg class="weight-plot" viewBox="0 0 520 220" role="img" aria-label="${aria}">${grid}${lines}</svg><div class="plot-tip" hidden></div></div><div class="plot-labels"><span>${dateLabel(rows[0].date)}</span><span>${dateLabel(rows.at(-1).date)}</span></div>`;
 }
 function weightPlot(weights) {
   if (weights.length < 2) return empty("Tu tendencia necesita dos puntos.", "", "weight", "Registrar peso", "scale");
   const fat = weights.filter((w) => w.bodyFat && navyBodyFat(w.bodyFat) !== null);
-  return `<div class="chart-legend"><span style="color:#65894c">● Peso · kg (izquierda)</span>${fat.length ? '<span style="color:#537a9b">● Grasa estimada · % (derecha)</span>' : "<span>Agrega medidas para estimar tu grasa.</span>"}</div>${bodyPlot(weights, [
-    { rows: weights, value: (w) => w.kg, color: "#65894c", unit: "kg", label: "Peso" },
-    { rows: fat, value: (w) => navyBodyFat(w.bodyFat), color: "#537a9b", unit: "%", label: "Grasa estimada" },
+  return `<div class="chart-legend"><span style="color:#dfe6e1">● Peso · kg (izquierda)</span>${fat.length ? '<span style="color:#ec7a78">● Grasa estimada · % (derecha)</span>' : "<span>Agrega medidas para estimar tu grasa.</span>"}</div>${bodyPlot(weights, [
+    { rows: weights, value: (w) => w.kg, color: "#dfe6e1", unit: "kg", label: "Peso" },
+    { rows: fat, value: (w) => navyBodyFat(w.bodyFat), color: "#ec7a78", unit: "%", label: "Grasa estimada" },
   ], "Evolución de peso en kilogramos y grasa corporal estimada en porcentaje")}`;
 }
 function waistPlot(weights) {
   const rows = weights.filter((w) => w.bodyFat?.waist > 0);
   if (rows.length < 2) return empty("La cintura necesita dos medidas.", "Activa las medidas al registrar tu peso.", "weight", "Registrar medidas", "scale");
-  return `<div class="chart-legend"><span style="color:#b07a3c">● Cintura · cm</span></div>${bodyPlot(rows, [
-    { rows, value: (w) => w.bodyFat.waist, color: "#b07a3c", unit: "cm", label: "Cintura" },
+  return `<div class="chart-legend"><span style="color:#dda565">● Cintura · cm</span></div>${bodyPlot(rows, [
+    { rows, value: (w) => w.bodyFat.waist, color: "#dda565", unit: "cm", label: "Cintura" },
   ], "Evolución de la circunferencia de cintura en centímetros")}`;
 }
 function compositionPlot(weights) {
   const rows = weights.filter((w) => w.bodyFat && navyBodyFat(w.bodyFat) !== null);
   if (rows.length < 2) return empty("La composición necesita dos medidas.", "Activa las medidas al registrar tu peso.", "weight", "Registrar medidas", "scale");
   const fatKg = (w) => (w.kg * navyBodyFat(w.bodyFat)) / 100;
-  return `<div class="chart-legend"><span style="color:#c0613f">● Masa grasa · kg (izquierda)</span><span style="color:#537a9b">● Masa magra · kg (derecha)</span></div>${bodyPlot(rows, [
-    { rows, value: fatKg, color: "#c0613f", unit: "kg", label: "Masa grasa" },
-    { rows, value: (w) => w.kg - fatKg(w), color: "#537a9b", unit: "kg", label: "Masa magra" },
+  return `<div class="chart-legend"><span style="color:#ec7a78">● Masa grasa · kg (izquierda)</span><span style="color:#c3ccc6">● Masa magra · kg (derecha)</span></div>${bodyPlot(rows, [
+    { rows, value: fatKg, color: "#ec7a78", unit: "kg", label: "Masa grasa" },
+    { rows, value: (w) => w.kg - fatKg(w), color: "#c3ccc6", unit: "kg", label: "Masa magra" },
   ], "Evolución de masa grasa y masa magra estimadas en kilogramos")}`;
 }
 // Masa grasa = peso × % grasa (Navy); masa magra = el resto (músculo, agua, glucógeno, hueso).
@@ -1771,10 +1771,10 @@ function patternChart(weeks, key, unit, reference) {
   if (run.length) runs.push(run);
   const series = runs
     .map((r) =>
-      `${r.length > 1 ? `<polygon points="${r[0].x},195 ${r.map((s) => `${s.x},${y(s.v)}`).join(" ")} ${r.at(-1).x},195" fill="#eff4e7"/>` : ""}<polyline points="${r.map((s) => `${s.x},${y(s.v)}`).join(" ")}" fill="none" stroke="#65894c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${r
+      `${r.length > 1 ? `<polygon points="${r[0].x},195 ${r.map((s) => `${s.x},${y(s.v)}`).join(" ")} ${r.at(-1).x},195" fill="#6fbf8b24"/>` : ""}<polyline points="${r.map((s) => `${s.x},${y(s.v)}`).join(" ")}" fill="none" stroke="#6fbf8b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${r
         .map(
           (s) =>
-            `<circle cx="${s.x}" cy="${y(s.v)}" r="3.4" fill="#65894c"><title>${dateLabel(weeks[s.i].start, { day: "numeric", month: "short" })}: ${fmt(s.v, s.v % 1 ? 1 : 0)} ${unit}</title></circle>`,
+            `<circle cx="${s.x}" cy="${y(s.v)}" r="3.4" fill="#6fbf8b"><title>${dateLabel(weeks[s.i].start, { day: "numeric", month: "short" })}: ${fmt(s.v, s.v % 1 ? 1 : 0)} ${unit}</title></circle>`,
         )
         .join("")}`,
     )
@@ -1782,11 +1782,11 @@ function patternChart(weeks, key, unit, reference) {
   const grid = [0, 1, 2, 3, 4]
     .map((i) => {
       const v = (max * (4 - i)) / 4;
-      return `<line x1="45" y1="${25 + i * 42.5}" x2="505" y2="${25 + i * 42.5}" stroke="#e7ecdf" stroke-dasharray="4 4"/><text x="0" y="${29 + i * 42.5}" fill="#96a18b" font-size="10">${fmt(v, v % 1 ? 1 : 0)}</text>`;
+      return `<line x1="45" y1="${25 + i * 42.5}" x2="505" y2="${25 + i * 42.5}" stroke="#35423b" stroke-dasharray="4 4"/><text x="0" y="${29 + i * 42.5}" fill="#a5b0a9" font-size="10">${fmt(v, v % 1 ? 1 : 0)}</text>`;
     })
     .join("");
   const ref = reference
-    ? `<line x1="45" x2="505" y1="${y(reference)}" y2="${y(reference)}" stroke="#8da5b8" stroke-width="1.6" stroke-dasharray="6 5"/><text x="394" y="${y(reference) - 6}" fill="#5f7c96" font-size="10">${reference} ${unit} · OMS</text>`
+    ? `<line x1="45" x2="505" y1="${y(reference)}" y2="${y(reference)}" stroke="#ec7a78" stroke-width="1.6" stroke-dasharray="6 5"/><text x="394" y="${y(reference) - 6}" fill="#f2a09e" font-size="10">${reference} ${unit} · OMS</text>`
     : "";
   return `<svg class="pattern-plot" viewBox="0 0 520 220" role="img" aria-label="Semanal de ${unit} por patrón">${grid}${series}${ref}</svg><div class="plot-labels"><span>${dateLabel(weeks[0].start, { day: "numeric", month: "short" })}</span><span>${dateLabel(weeks.at(-1).end, { day: "numeric", month: "short" })}</span></div>`;
 }

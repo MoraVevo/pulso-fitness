@@ -38,3 +38,7 @@ Before changing a calculation or persisted shape, inspect its current implementa
 Use plain, warm Spanish that makes the next action clear. Keep labels short, explain technical measures at the point of use, and let the user adjust goals and muscle assignments. Favor neutral language such as “registrado”, “objetivo” and “tendencia”. Avoid shame, diagnosis, guaranteed results, and treating an incomplete day as failure.
 
 Keep on-screen text minimal: before adding a sentence, ask whether removing it would make someone act differently, make a mistake or believe something false. If not, leave it out. Do not repeat a title, button or icon in a subtitle, describe the interface, or add slogans. Always keep health limits, estimate labels, privacy and data-loss warnings, error fixes, sources and accessible names.
+
+## Color
+
+The interface is dark: near-black green surfaces, grays for secondary content, green for done or selected, red for the main action. Use the variables at the top of `dist/styles.css` instead of literal colors, keep text at 4.5:1 contrast or better, and never rely on red versus green alone to tell two things apart. Illustrations and 3D equipment include dark parts, so they sit on the mid-gray `--stage`.

@@ -112,18 +112,18 @@ export async function showMuscleModel(container, breakdown) {
     scene.add(light);
     const model = await new GLTFLoader().loadAsync(new URL("./anatomy/muscles.glb", import.meta.url).href);
     if (!container.isConnected) { renderer.dispose(); return; }
-    const low = new THREE.Color(0x91bde7);
-    const high = new THREE.Color(0xd13340);
+    const low = new THREE.Color(0x7f9588);
+    const high = new THREE.Color(0xc8323c);
     model.scene.traverse((object) => {
       if (!object.isMesh) return;
       const info = muscleInfo(object.userData.name || object.name, breakdown);
       const intensity = weeklyMuscleIntensity(info);
-      const color = intensity === null ? new THREE.Color(0xb2b9c2) : low.clone().lerp(high, intensity);
+      const color = intensity === null ? new THREE.Color(0x5c6660) : low.clone().lerp(high, intensity);
       object.material.dispose();
       object.material = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide });
       const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(object.geometry, 50),
-        new THREE.LineBasicMaterial({ color: 0x314c69, transparent: true, opacity: 0.35 }),
+        new THREE.LineBasicMaterial({ color: 0x0f1512, transparent: true, opacity: 0.35 }),
       );
       object.add(edges);
     });
@@ -168,7 +168,7 @@ export async function showMuscleModel(container, breakdown) {
       const info = hit && muscleInfo(hit.object.userData.name || hit.object.name, breakdown);
       if (!info) { draw(); return; }
       selected = hit.object;
-      selected.material.emissive.setHex(0x244bb8);
+      selected.material.emissive.setHex(0x35845a);
       card.replaceChildren();
       const heading = document.createElement("strong");
       heading.textContent = info.label;
